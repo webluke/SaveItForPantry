@@ -3,90 +3,96 @@
 @using SaveItForPantry.Services
 @using MudBlazor
 @using SaveItForPantry.Components.Items
+@using SaveItForPantry.Components.ShoppingLists
 @using Microsoft.JSInterop
+@using Microsoft.AspNetCore.Authorization
 @inject ShoppingListService ShoppingListService
-@inject ItemService UpcService
+@inject ItemService ItemService
 @inject NavigationManager NavigationManager
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JSRuntime
 @inject LocationService LocationService
-@using Microsoft.AspNetCore.Authorization
-@using SaveItForPantry.Components.ShoppingLists
-
 
 @attribute [Authorize]
-
-<script src="js/print.js"></script>
 
 <PageTitle>Shopping List Details</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Shopping List Details</MudText>
-@if (shoppingList == null)
-{
-    <MudAlert Severity="Severity.Info">Loading . . . </MudAlert>
-}
-else
-{
-    <MudText Typo="Typo.h4">@shoppingList.Name</MudText>
 
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" @onclick="() => AddItemToList()">Add Item to List</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Info" @onclick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Success" @onclick="PrintShoppingList">Print</MudButton>
-    <MudButton  Variant="Variant.Filled" Color="Color.Secondary" @onclick="Back">Back</MudButton>
-
-    @if (shoppingList.Items.Count == 0)
+    @if (notFound)
     {
-            <MudAlert Severity="Severity.Info">No Items in This Shopping List Yet.</MudAlert>
+        <MudAlert Severity="Severity.Warning">Shopping list not found. <MudLink Href="/shoppinglists">Back to shopping lists</MudLink></MudAlert>
+    }
+    else if (shoppingList is null)
+    {
+        <MudAlert Severity="Severity.Info">Loading . . . </MudAlert>
     }
     else
     {
+        <MudText Typo="Typo.h4">@shoppingList.Name</MudText>
 
-            <MudTable Items="shoppingList.Items" Hover="true" Class="fill-height" Breakpoint="Breakpoint.Md">
-            <HeaderContent>
-                <MudTh>Image</MudTh>
-                <MudTh>UPC</MudTh>
-                <MudTh>Title</MudTh>
-                <MudTh>Quantity To Buy</MudTh>
-                <MudTh>In Cart</MudTh>
-                <MudTh>Actions</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Image">
-                    <div class="thumbnail-container">
-                        @if (context.ItemData != null && !string.IsNullOrWhiteSpace(context.ItemData.ImageUrl))
-                        {
-                            <img src="@context.ItemData.ImageUrl" class="thumbnail" />
-                            <img src="@context.ItemData.ImageUrl" class="enlarged" />
-                        }
-                        else
-                        {
-                            <div class="thumbnail">No Image</div>
-                        }
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="UPC">@(context.ItemData?.Upc ?? "N/A")</MudTd>
-                <MudTd DataLabel="Title">@(context.ItemData?.Title ?? "Unknown")</MudTd>
-                <MudTd DataLabel="Quantity To Buy">@context.Quantity</MudTd>
-                <MudTd DataLabel="In Cart">
-                    <MudSwitch @bind-Value="@context.InCart" @onclick="() => UpdateInCart(context)" Color="Color.Primary" />
-                </MudTd>
-                <MudTd DataLabel="Actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="() => EditItem(context)">Edit</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" @onclick="() => StoreItem(context)">Store</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" @onclick="() => RemoveItem(context)">Remove</MudButton>
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => AddItemToList()">Add Item to List</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="PrintShoppingList">Print</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
+
+        @if (shoppingList.Items.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-3">No Items in This Shopping List Yet.</MudAlert>
+        }
+        else
+        {
+            <MudTable Items="shoppingList.Items" Hover="true" Class="fill-height mt-3" Breakpoint="Breakpoint.Md">
+                <HeaderContent>
+                    <MudTh>Image</MudTh>
+                    <MudTh>UPC</MudTh>
+                    <MudTh>Title</MudTh>
+                    <MudTh>Quantity To Buy</MudTh>
+                    <MudTh>In Cart</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Image">
+                        <div class="thumbnail-container">
+                            @if (!string.IsNullOrWhiteSpace(context.ItemData?.ImageUrl))
+                            {
+                                <img src="@context.ItemData.ImageUrl" class="thumbnail" alt="" />
+                                <img src="@context.ItemData.ImageUrl" class="enlarged" alt="" />
+                            }
+                            else
+                            {
+                                <div class="thumbnail">No Image</div>
+                            }
+                        </div>
+                    </MudTd>
+                    <MudTd DataLabel="UPC">@(context.ItemData?.Upc ?? "N/A")</MudTd>
+                    <MudTd DataLabel="Title">@(context.ItemData?.Title ?? "Unknown")</MudTd>
+                    <MudTd DataLabel="Quantity To Buy">@context.Quantity</MudTd>
+                    <MudTd DataLabel="In Cart">
+                        <MudSwitch T="bool"
+                                   Value="@context.InCart"
+                                   ValueChanged="@(EventCallback.Factory.Create<bool>(this, value => SetInCartAsync(context, value)))"
+                                   Color="Color.Primary" />
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => EditItem(context)">Edit</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => StoreItem(context)">Store</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
     }
-}
 </MudContainer>
+
 @code {
-    [Parameter] 
+    [Parameter]
     public int Id { get; set; }
 
     private ShoppingList? shoppingList;
+    private bool notFound;
 
     protected override async Task OnInitializedAsync()
     {
@@ -96,6 +102,7 @@ else
     private async Task LoadShoppingListAsync()
     {
         shoppingList = await ShoppingListService.GetShoppingListByIdAsync(Id);
+        notFound = shoppingList is null;
     }
 
     private async Task AddItemToList(string item = "")
@@ -108,71 +115,62 @@ else
         {
             parameters["Upc"] = item;
         }
-        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AddItemToShoppingListDialog>("Add Item to Shopping List", parameters, options);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is not { Canceled: false, Data: AddItemToShoppingListDialog.DialogResultData dialogData })
         {
-            var dialogData = (AddItemToShoppingListDialog.DialogResultData)result.Data;
-            if (dialogData != null)
+            return;
+        }
+
+        try
+        {
+            var itemDataId = dialogData.ItemDataId;
+            if (itemDataId <= 0)
             {
-                try
+                var upcData = await ItemService.GetUpcDataByUpcAsync(dialogData.Upc);
+                if (upcData is null)
                 {
-                    var upcData = await UpcService.GetUpcDataByUpcAsync(dialogData.Upc);
-                    if (upcData != null)
-                    {
-                        await ShoppingListService.AddItemToShoppingListAsync(
-                            dialogData.ShoppingListId,
-                            upcData.Id,
-                            dialogData.Quantity
-                        );
-                        Snackbar.Add("Item added to list successfully!", Severity.Success);
-                        await LoadShoppingListAsync();
-                        StateHasChanged();
-                    }
-                    else
-                    {
-                        Snackbar.Add("Item not found.", Severity.Error);
-                    }
+                    Snackbar.Add("Item not found. Please add the product first.", Severity.Warning);
+                    return;
                 }
-                catch (NoApiResultException ex)
-                {
-                    Snackbar.Add(ex.Message + ". Please add the Item first.", Severity.Warning);
-                }
-                catch (Exception ex)
-                {
-                    Snackbar.Add($"Error adding Item: {ex.Message}", Severity.Error);
-                }
+                itemDataId = upcData.Id;
             }
+
+            await ShoppingListService.AddItemToShoppingListAsync(
+                dialogData.ShoppingListId,
+                itemDataId,
+                dialogData.Quantity);
+            Snackbar.Add("Item added to list successfully!", Severity.Success);
+            await LoadShoppingListAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error adding item: {ex.Message}", Severity.Error);
         }
     }
 
-    private async Task UpdateInCart(ShoppingListItem item)
+    private async Task SetInCartAsync(ShoppingListItem item, bool inCart)
     {
+        item.InCart = inCart;
         await ShoppingListService.UpdateShoppingListItemAsync(item);
         Snackbar.Add("Item updated.", Severity.Success);
         await LoadShoppingListAsync();
-        StateHasChanged();
     }
 
     private async Task EditItem(ShoppingListItem item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<EditShoppingListItemDialog>("Edit Item Quantity", parameters, options);
         var result = await dialog.Result;
 
-        if (result != null && !result.Canceled && result.Data != null)
+        if (result is { Canceled: false, Data: ShoppingListItem updatedItem })
         {
-            var updatedItem = (ShoppingListItem)result.Data;
-            if (updatedItem != null)
-            {
-                await ShoppingListService.UpdateShoppingListItemAsync(updatedItem);
-                Snackbar.Add("Item updated!", Severity.Success);
-                await LoadShoppingListAsync();
-                StateHasChanged();
-            }
+            await ShoppingListService.UpdateShoppingListItemAsync(updatedItem);
+            Snackbar.Add("Item updated!", Severity.Success);
+            await LoadShoppingListAsync();
         }
     }
 
@@ -181,80 +179,86 @@ else
         var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             "Are you sure you want to remove this item from the shopping list?",
-            yesText: "Remove", cancelText: "Cancel");
+            yesText: "Remove",
+            cancelText: "Cancel");
 
         if (yesNo == true)
         {
             await ShoppingListService.RemoveItemFromShoppingListAsync(item.Id);
             await LoadShoppingListAsync();
-            StateHasChanged();
         }
     }
 
     private async Task StoreItem(ShoppingListItem item)
     {
         var parameters = new DialogParameters { ["Item"] = item };
-        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<StoreItemDialog>("Store Item", parameters, options);
         var result = await dialog.Result;
 
-        if (result != null && !result.Canceled && result.Data != null)
+        if (result is not { Canceled: false, Data: StoreItemDialog.DialogResultData dialogResult })
         {
-            var dialogResult = (StoreItemDialog.DialogResultData)result.Data;
-            await LocationService.AddItemToLocationAsync(dialogResult.Location.Id, item.ItemDataId, dialogResult.Quantity, dialogResult.ExpirationDate);
-
-            item.Quantity -= dialogResult.Quantity;
-            if (item.Quantity <= 0)
-            {
-                await ShoppingListService.RemoveItemFromShoppingListAsync(item.Id);
-            }
-            else
-            {
-                await ShoppingListService.UpdateShoppingListItemAsync(item);
-            }
-
-            Snackbar.Add("Item stored successfully!", Severity.Success);
-            await LoadShoppingListAsync();
-            StateHasChanged();
+            return;
         }
+
+        await LocationService.AddItemToLocationAsync(
+            dialogResult.LocationId,
+            item.ItemDataId,
+            dialogResult.Quantity,
+            dialogResult.ExpirationDate);
+
+        item.Quantity -= dialogResult.Quantity;
+        if (item.Quantity <= 0)
+        {
+            await ShoppingListService.RemoveItemFromShoppingListAsync(item.Id);
+        }
+        else
+        {
+            await ShoppingListService.UpdateShoppingListItemAsync(item);
+        }
+
+        Snackbar.Add("Item stored successfully!", Severity.Success);
+        await LoadShoppingListAsync();
     }
 
-
-    private async void ShowScanBarcodeDialog()
+    private async Task ShowScanBarcodeDialog()
     {
         var dialog = await DialogService.ShowAsync<ScanBarcodeDialog>("Scan Barcode");
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is not { Canceled: false, Data: not null })
         {
-            string item = result.Data.ToString();
-            ItemData? itemData = null;
+            return;
+        }
 
-            var localResults = await UpcService.SearchLocalAsync(item);
-            if (localResults.Any())
-            {
-                itemData = localResults.First();
-            }
-            else
-            {
-                itemData = await UpcService.GetUpcDataByUpcAsync(item);
-            }
+        var scanned = result.Data.ToString() ?? string.Empty;
+        ItemData? itemData = null;
 
-            if (itemData == null)
-            {
-                var parameters = new DialogParameters { ["Upc"] = item };
-                var editDialog = await DialogService.ShowAsync<EditItemDialog>("Create Item", parameters);
-                var editResult = await editDialog.Result;
-                if (!editResult.Canceled)
-                {
-                    itemData = editResult.Data as ItemData;
-                }
-            }
+        var localResults = await ItemService.SearchLocalAsync(scanned);
+        itemData = localResults.FirstOrDefault(x => x.Upc == scanned) ?? localResults.FirstOrDefault();
 
-            if (itemData != null)
+        if (itemData is null)
+        {
+            itemData = await ItemService.GetUpcDataByUpcAsync(scanned);
+        }
+
+        if (itemData is null)
+        {
+            var parameters = new DialogParameters
             {
-                await AddItemToList(itemData.Upc);
+                ["UpcData"] = new ItemData { Upc = scanned }
+            };
+            var editDialog = await DialogService.ShowAsync<EditItemDialog>("Create Item", parameters);
+            var editResult = await editDialog.Result;
+            if (editResult is { Canceled: false })
+            {
+                itemData = editResult.Data as ItemData;
             }
+        }
+
+        if (itemData != null)
+        {
+            await AddItemToList(itemData.Upc);
         }
     }
 
@@ -262,19 +266,24 @@ else
 
     private async Task PrintShoppingList()
     {
-        var listName = shoppingList?.Name ?? "Shopping List";
+        if (shoppingList is null)
+        {
+            return;
+        }
+
+        var listName = System.Net.WebUtility.HtmlEncode(shoppingList.Name);
 
         var itemsHtml = string.Join("", shoppingList.Items.Select(item =>
         {
             var imageHtml = string.IsNullOrWhiteSpace(item.ItemData?.ImageUrl)
                 ? "<div class='noimage'>No Image</div>"
-                : $"<img class='itemimg' src='{item.ItemData.ImageUrl}' />";
-            var title = item.ItemData?.Title ?? "Unknown";
+                : $"<img class='itemimg' src='{System.Net.WebUtility.HtmlEncode(item.ItemData.ImageUrl)}' />";
+            var title = System.Net.WebUtility.HtmlEncode(item.ItemData?.Title ?? "Unknown");
             var check = item.InCart ? "✔️" : "";
             return $@"
             <tr>
                 <td class='center'>{imageHtml}</td>
-                <td>{System.Net.WebUtility.HtmlEncode(title)}</td>                
+                <td>{title}</td>
                 <td class='center'>{item.Quantity}</td>
                 <td class='center'><div class='box'>{check}</div></td>
             </tr>";
@@ -298,7 +307,7 @@ else
             </style>
         </head>
         <body>
-            <h1>{System.Net.WebUtility.HtmlEncode(listName)}</h1>
+            <h1>{listName}</h1>
             <table>
                 <thead>
                     <tr>

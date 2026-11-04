@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace SaveItForPantry.Data
@@ -9,7 +8,7 @@ namespace SaveItForPantry.Data
         public int Id { get; set; }
 
         [Required]
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
         public List<LocationItem> LocationItems { get; set; } = new();
     }

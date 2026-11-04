@@ -35,10 +35,22 @@ namespace SaveItForPantry.Services
             return shoppingList;
         }
 
-        public async Task AddItemToShoppingListAsync(int shoppingListId, int upcDataId, int quantityToBuy)
+        public async Task AddItemToShoppingListAsync(int shoppingListId, int itemDataId, int quantityToBuy)
         {
+            if (quantityToBuy <= 0)
+            {
+                return;
+            }
+
+            var listExists = await _db.ShoppingLists.AnyAsync(sl => sl.Id == shoppingListId);
+            var itemExists = await _db.ItemData.AnyAsync(i => i.Id == itemDataId);
+            if (!listExists || !itemExists)
+            {
+                return;
+            }
+
             var existingItem = await _db.ShoppingListItems
-                .FirstOrDefaultAsync(sli => sli.ShoppingListId == shoppingListId && sli.ItemDataId == upcDataId);
+                .FirstOrDefaultAsync(sli => sli.ShoppingListId == shoppingListId && sli.ItemDataId == itemDataId);
 
             if (existingItem != null)
             {
@@ -49,7 +61,7 @@ namespace SaveItForPantry.Services
                 var item = new ShoppingListItem
                 {
                     ShoppingListId = shoppingListId,
-                    ItemDataId = upcDataId,
+                    ItemDataId = itemDataId,
                     Quantity = quantityToBuy
                 };
                 _db.ShoppingListItems.Add(item);
@@ -69,21 +81,29 @@ namespace SaveItForPantry.Services
 
         public async Task UpdateShoppingListAsync(ShoppingList shoppingList)
         {
-            _db.ShoppingLists.Update(shoppingList);
+            var tracked = await _db.ShoppingLists.FirstOrDefaultAsync(sl => sl.Id == shoppingList.Id);
+            if (tracked is null)
+            {
+                return;
+            }
+
+            tracked.Name = shoppingList.Name.Trim();
             await _db.SaveChangesAsync();
         }
 
         public async Task DeleteShoppingListAsync(int id)
         {
-            var items = await _db.ShoppingListItems.Where(sli => sli.ShoppingListId == id).ToListAsync();
-            _db.ShoppingListItems.RemoveRange(items);
-
-            var list = await _db.ShoppingLists.FindAsync(id);
-            if (list != null)
+            var list = await _db.ShoppingLists
+                .Include(sl => sl.Items)
+                .FirstOrDefaultAsync(sl => sl.Id == id);
+            if (list is null)
             {
-                _db.ShoppingLists.Remove(list);
-                await _db.SaveChangesAsync();
+                return;
             }
+
+            _db.ShoppingListItems.RemoveRange(list.Items);
+            _db.ShoppingLists.Remove(list);
+            await _db.SaveChangesAsync();
         }
 
         public async Task UpdateShoppingListItemAsync(ShoppingListItem item)
@@ -91,7 +111,8 @@ namespace SaveItForPantry.Services
             var existingItem = await _db.ShoppingListItems.FindAsync(item.Id);
             if (existingItem != null)
             {
-                _db.Entry(existingItem).CurrentValues.SetValues(item);
+                existingItem.Quantity = item.Quantity;
+                existingItem.InCart = item.InCart;
                 await _db.SaveChangesAsync();
             }
         }

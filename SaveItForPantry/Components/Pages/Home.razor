@@ -1,14 +1,11 @@
 ﻿@page "/"
-
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@using System.Linq
 @using MudBlazor
+@using Microsoft.AspNetCore.Authorization
 @inject LocationService LocationService
 @inject ShoppingListService ShoppingListService
 @inject NavigationManager NavigationManager
-@implements IDisposable
-@using Microsoft.AspNetCore.Authorization
 
 @attribute [Authorize]
 
@@ -17,23 +14,14 @@
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Pantry Dashboard</MudText>
 
-    @if (locations == null)
+    @if (locations is null || shoppingLists is null)
     {
         <MudProgressCircular Indeterminate="true" />
     }
-    else if (!locations.Any())
-    {
-        <MudAlert Severity="Severity.Info">No locations set up yet. <MudLink Href="/locations">Create a location</MudLink></MudAlert>
-    }
     else
     {
-        <!-- Shopping Lists -->
         <MudText Typo="Typo.h5" GutterBottom="true" Class="mt-4">Shopping Lists</MudText>
-        @if (shoppingLists == null)
-        {
-            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-        }
-        else if (!shoppingLists.Any())
+        @if (shoppingLists.Count == 0)
         {
             <MudAlert Severity="Severity.Info">No shopping lists yet. <MudLink Href="/shoppinglists">Create a shopping list</MudLink></MudAlert>
         }
@@ -46,22 +34,21 @@
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Name">
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" @onclick="() => NavigateToShoppingList(context.Id)">@context.Name</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => NavigateToShoppingList(context.Id)">@context.Name</MudButton>
                     </MudTd>
                     <MudTd DataLabel="Items Count">@context.Items.Count</MudTd>
                 </RowTemplate>
             </MudTable>
         }
 
-        <!-- Expiring Items -->
         <MudText Typo="Typo.h5" GutterBottom="true" Class="mt-4">Items Expiring Soon (within 28 days)</MudText>
-        @if (!expiringItems.Any())
+        @if (expiringItems.Count == 0)
         {
             <MudAlert Severity="Severity.Success">No items expiring soon!</MudAlert>
         }
         else
         {
-            <MudTable Items="@expiringItems" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@(locations == null)">
+            <MudTable Items="@expiringItems" Hover="true" Breakpoint="Breakpoint.Sm">
                 <HeaderContent>
                     <MudTh>Location</MudTh>
                     <MudTh>Short ID</MudTh>
@@ -70,35 +57,40 @@
                     <MudTh>Expires On</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd>@context.LocationName</MudTd>
-                    <MudTd>@context.ShortId</MudTd>
-                    <MudTd>@context.ItemTitle</MudTd>
-                    <MudTd>@context.Quantity</MudTd>
-                    <MudTd>@context.ExpirationDate.ToString("MMM dd, yyyy")</MudTd>
+                    <MudTd DataLabel="Location">@context.LocationName</MudTd>
+                    <MudTd DataLabel="Short ID">@context.ShortId</MudTd>
+                    <MudTd DataLabel="Item">@context.ItemTitle</MudTd>
+                    <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
+                    <MudTd DataLabel="Expires On">@context.ExpirationDate.ToString("MMM dd, yyyy")</MudTd>
                 </RowTemplate>
             </MudTable>
         }
 
-        <!-- Location Item Counts -->
         <MudText Typo="Typo.h5" GutterBottom="true" Class="mt-4">Items per Location</MudText>
-        <MudTable Items="locations" Hover="true" Breakpoint="Breakpoint.Sm">
-            <HeaderContent>
-                <MudTh>Name</MudTh>
-                <MudTh>Items Count</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Name">
-                    <MudButton Variant="Variant.Text" Color="Color.Primary" @onclick="() => NavigateToLocation(context.Id)">@context.Name</MudButton>
-                </MudTd>
-                <MudTd DataLabel="Items Count">@context.LocationItems.Count</MudTd>
-            </RowTemplate>
-        </MudTable>
+        @if (locations.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">No locations set up yet. <MudLink Href="/locations">Create a location</MudLink></MudAlert>
+        }
+        else
+        {
+            <MudTable Items="locations" Hover="true" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Name</MudTh>
+                    <MudTh>Items Count</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Name">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => NavigateToLocation(context.Id)">@context.Name</MudButton>
+                    </MudTd>
+                    <MudTd DataLabel="Items Count">@context.LocationItems.Count</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
     }
 </MudContainer>
 
 @code {
     private List<Location>? locations;
-    private List<LocationSummary> locationSummaries = new();
     private List<ExpiringItem> expiringItems = new();
     private List<ShoppingList>? shoppingLists;
 
@@ -106,45 +98,31 @@
     {
         locations = await LocationService.GetLocationsAsync();
         shoppingLists = await ShoppingListService.GetShoppingListsAsync();
-        if (locations != null)
-        {
-            locationSummaries = locations.Select(l => new LocationSummary { Name = l.Name, Count = l.LocationItems.Count }).ToList();
 
-            var now = DateTime.UtcNow;
-            var soon = now.AddDays(28);
-            expiringItems = locations
-                .SelectMany(l => l.LocationItems
-                    .Where(li => li.ExpirationDate.HasValue && li.ExpirationDate.Value <= soon)
-                    .Select(li => new ExpiringItem
-                    {
-                        LocationName = l.Name,
-                        ItemTitle = li.ItemData?.Title ?? "Unknown",
-                        ExpirationDate = li.ExpirationDate!.Value,
-                        Quantity = li.Quantity,
-                        ShortId = li.ShortId
-                    }))
-                .OrderBy(e => e.ExpirationDate)
-                .ToList();
-        }
+        var now = DateTime.UtcNow;
+        var soon = now.AddDays(28);
+        expiringItems = locations
+            .SelectMany(l => l.LocationItems
+                .Where(li => li.ExpirationDate.HasValue && li.ExpirationDate.Value <= soon)
+                .Select(li => new ExpiringItem
+                {
+                    LocationName = l.Name,
+                    ItemTitle = li.ItemData?.Title ?? "Unknown",
+                    ExpirationDate = li.ExpirationDate!.Value,
+                    Quantity = li.Quantity,
+                    ShortId = li.ShortId
+                }))
+            .OrderBy(e => e.ExpirationDate)
+            .ToList();
     }
 
-    private void NavigateToLocation(int id)
-    {
+    private void NavigateToLocation(int id) =>
         NavigationManager.NavigateTo($"/locations/{id}");
-    }
 
-    private void NavigateToShoppingList(int id)
-    {
+    private void NavigateToShoppingList(int id) =>
         NavigationManager.NavigateTo($"/shoppinglists/{id}");
-    }
 
-    public class LocationSummary
-    {
-        public string Name { get; set; } = "";
-        public int Count { get; set; }
-    }
-
-    public class ExpiringItem
+    private sealed class ExpiringItem
     {
         public string LocationName { get; set; } = "";
         public string ItemTitle { get; set; } = "";
@@ -152,6 +130,4 @@
         public DateTime ExpirationDate { get; set; }
         public string ShortId { get; set; } = "";
     }
-
-    public void Dispose() { }
 }

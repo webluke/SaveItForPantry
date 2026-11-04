@@ -3,11 +3,11 @@
 @using SaveItForPantry.Services
 @using MudBlazor
 @using SaveItForPantry.Components.Items
+@using Microsoft.AspNetCore.Authorization
 @inject ItemService ItemService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
-@using Microsoft.AspNetCore.Authorization
 
 @attribute [Authorize]
 
@@ -16,68 +16,72 @@
 <MudContainer Fixed="true" MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Product List</MudText>
 
-<div style="margin-bottom:1rem;">
-    <MudAutocomplete T="ItemData" Label="Search" @bind-Value="selectedUpc" SearchFunc="@SearchUpcs"
-                     ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)" CoerceText="false">
-        <NoItemsTemplate>
-            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" @onclick="AddNewItem">Add New UPC</MudButton>
-        </NoItemsTemplate>
-    </MudAutocomplete>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="ShowAddItemFlowDialog">Add UPC</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="AddProduct">Add Product</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" @onclick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" @onclick="LoadAllAsync">Clear</MudButton>
-</div>
+    <div style="margin-bottom:1rem;">
+        <MudAutocomplete T="ItemData"
+                         Label="Search"
+                         Value="selectedUpc"
+                         ValueChanged="OnSelectedUpcChanged"
+                         SearchFunc="@SearchUpcs"
+                         ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)"
+                         CoerceText="false"
+                         Clearable="true"
+                         Class="mb-2" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" OnClick="LoadAllAsync">Clear</MudButton>
+    </div>
 
-@if (items is null)
-{
-    <MudAlert Severity="Severity.Info">Loading . . . </MudAlert>
-}
-else if (items.Length == 0)
-{
-    <MudAlert Severity="Severity.Info">No Products Yet.</MudAlert>
-    @if (!string.IsNullOrWhiteSpace(searchTerm))
+    @if (items is null)
     {
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="ShowAddItemFlowDialog">Add UPC</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="AddProduct">Add Product</MudButton>
+        <MudAlert Severity="Severity.Info">Loading . . . </MudAlert>
     }
-}
-else
-{
-
+    else if (items.Length == 0)
+    {
+        <MudAlert Severity="Severity.Info">No Products Yet.</MudAlert>
+        @if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="AddNewItem">Add New UPC</MudButton>
+        }
+    }
+    else
+    {
         <MudTable Items="items" Hover="true" Class="fill-height" Breakpoint="Breakpoint.Md">
-        <HeaderContent>
-            <MudTh>Image</MudTh>
-            <MudTh>UPC</MudTh>
-            <MudTh>Title</MudTh>
-            <MudTh>Brand</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Image">
-                <div class="thumbnail-container">
-                    @if (!string.IsNullOrWhiteSpace(context.ImageUrl))
-                    {
-                        <img src="@context.ImageUrl" class="thumbnail" />
-                        <img src="@context.ImageUrl" class="enlarged" />
-                    }
-                    else
-                    {
-                        <div class="thumbnail">No Image</div>
-                    }
-                </div>
-            </MudTd>
-            <MudTd DataLabel="UPC">@context.Upc</MudTd>
-            <MudTd DataLabel="Title">@context.Title</MudTd>
-            <MudTd DataLabel="Brand">@context.Brand</MudTd>
-            <MudTd DataLabel="Actions">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" @onclick="() => EditItem(context)">Edit</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Error" @onclick="() => RemoveItem(context)">Remove</MudButton>
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+            <HeaderContent>
+                <MudTh>Image</MudTh>
+                <MudTh>UPC</MudTh>
+                <MudTh>Title</MudTh>
+                <MudTh>Brand</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Image">
+                    <div class="thumbnail-container">
+                        @if (!string.IsNullOrWhiteSpace(context.ImageUrl))
+                        {
+                            <img src="@context.ImageUrl" class="thumbnail" alt="" />
+                            <img src="@context.ImageUrl" class="enlarged" alt="" />
+                        }
+                        else
+                        {
+                            <div class="thumbnail">No Image</div>
+                        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="UPC">@context.Upc</MudTd>
+                <MudTd DataLabel="Title">@context.Title</MudTd>
+                <MudTd DataLabel="Brand">@context.Brand</MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => EditItem(context)">Edit</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
 </MudContainer>
+
 @code {
     private ItemData[]? items;
     private ItemData? selectedUpc;
@@ -93,7 +97,19 @@ else
         items = await ItemService.GetAllAsync();
         selectedUpc = null;
         searchTerm = "";
-        StateHasChanged();
+    }
+
+    private async Task OnSelectedUpcChanged(ItemData? value)
+    {
+        selectedUpc = value;
+        if (value is null)
+        {
+            await LoadAllAsync();
+            return;
+        }
+
+        items = [value];
+        searchTerm = value.Upc;
     }
 
     private async Task<IEnumerable<ItemData>> SearchUpcs(string value, CancellationToken token)
@@ -106,42 +122,47 @@ else
         return await ItemService.SearchLocalAsync(value);
     }
 
-    private async void ShowScanBarcodeDialog()
+    private async Task ShowScanBarcodeDialog()
     {
         var dialog = await DialogService.ShowAsync<ScanBarcodeDialog>("Scan Barcode");
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is not { Canceled: false, Data: not null })
         {
-            var parameters = new DialogParameters { ["upcToSearch"] = result.Data.ToString() };
-            var addDialog = await DialogService.ShowAsync<AddItemFlowDialog>("Add Item", parameters);
-            var addResult = await addDialog.Result;
-
-            if (!addResult.Canceled)
-            {
-                await LoadAllAsync();
-            }
+            return;
         }
-    }
 
-    private async void ShowAddItemFlowDialog()
-    {
-        var dialog = await DialogService.ShowAsync<AddItemFlowDialog>("Add Item");
-        var result = await dialog.Result;
+        var parameters = new DialogParameters { ["upcToSearch"] = result.Data.ToString() };
+        var addDialog = await DialogService.ShowAsync<AddItemFlowDialog>("Add Item", parameters);
+        var addResult = await addDialog.Result;
 
-        if (!result.Canceled)
+        if (addResult is { Canceled: false })
         {
             await LoadAllAsync();
         }
     }
 
-    private async void AddNewItem()
+    private async Task ShowAddItemFlowDialog()
+    {
+        var parameters = string.IsNullOrWhiteSpace(searchTerm)
+            ? new DialogParameters()
+            : new DialogParameters { ["upcToSearch"] = searchTerm };
+        var dialog = await DialogService.ShowAsync<AddItemFlowDialog>("Add Item", parameters);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await LoadAllAsync();
+        }
+    }
+
+    private async Task AddNewItem()
     {
         var parameters = new DialogParameters { ["Upc"] = searchTerm };
         var dialog = await DialogService.ShowAsync<SearchApiAndAddItemDialog>("Add New Item", parameters);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false })
         {
             await LoadAllAsync();
         }
@@ -149,31 +170,38 @@ else
 
     private void AddProduct()
     {
-        NavigationManager.NavigateTo($"/upcs/new/0");
+        NavigationManager.NavigateTo("/items/new");
     }
 
-    private async void EditItem(ItemData item)
+    private async Task EditItem(ItemData item)
     {
         var parameters = new DialogParameters { ["UpcData"] = item };
         var dialog = await DialogService.ShowAsync<EditItemDialog>("Edit Item", parameters);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false })
         {
             await LoadAllAsync();
         }
     }
 
-    private async void RemoveItem(ItemData item)
+    private async Task RemoveItem(ItemData item)
     {
+        var (locationCount, shoppingListCount) = await ItemService.GetUsageCountsAsync(item.Id);
+        var warning = locationCount + shoppingListCount > 0
+            ? $" This will also remove it from {locationCount} location item(s) and {shoppingListCount} shopping list item(s)."
+            : string.Empty;
+
         var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
-            "Are you sure you want to remove this Item?",
-            yesText: "Remove", cancelText: "Cancel");
+            $"Are you sure you want to remove this item?{warning}",
+            yesText: "Remove",
+            cancelText: "Cancel");
 
         if (yesNo == true)
         {
             await ItemService.DeleteAsync(item);
+            Snackbar.Add("Item removed.", Severity.Success);
             await LoadAllAsync();
         }
     }

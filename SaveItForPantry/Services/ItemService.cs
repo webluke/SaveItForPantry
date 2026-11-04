@@ -8,12 +8,14 @@ namespace SaveItForPantry.Services
     {
         private readonly IHttpClientFactory _httpFactory;
         private readonly ApplicationDbContext _db;
+        private readonly ILogger<ItemService> _logger;
         private readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
 
-        public ItemService(IHttpClientFactory httpFactory, ApplicationDbContext db)
+        public ItemService(IHttpClientFactory httpFactory, ApplicationDbContext db, ILogger<ItemService> logger)
         {
             _httpFactory = httpFactory;
             _db = db;
+            _logger = logger;
         }
 
         public async Task<ItemData?> GetUpcDataByUpcAsync(string upc)
@@ -22,6 +24,8 @@ namespace SaveItForPantry.Services
             {
                 return null;
             }
+
+            upc = upc.Trim();
 
             var existing = await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == upc);
             if (existing != null)
@@ -37,14 +41,14 @@ namespace SaveItForPantry.Services
 
                 if (resp?.items is null || resp.items.Length == 0)
                 {
-                    throw new NoApiResultException("No results from the API");
+                    return null;
                 }
 
                 var apiItem = resp.items[0];
 
                 var newUpcData = new ItemData
                 {
-                    Upc = apiItem.upc ?? upc,
+                    Upc = string.IsNullOrWhiteSpace(apiItem.upc) ? upc : apiItem.upc.Trim(),
                     Ean = apiItem.ean,
                     Title = apiItem.title,
                     Description = apiItem.description,
@@ -71,13 +75,23 @@ namespace SaveItForPantry.Services
                     newUpcData.OfferDomain = offer.domain;
                     newUpcData.OfferTitle = offer.title;
                     newUpcData.OfferCurrency = offer.currency;
-                    newUpcData.OfferListPrice = (double?)offer.list_price;
-                    newUpcData.OfferPrice = (double?)offer.price;
+                    newUpcData.OfferListPrice = offer.list_price;
+                    newUpcData.OfferPrice = offer.price;
                     newUpcData.OfferShipping = offer.shipping;
                     newUpcData.OfferCondition = offer.condition;
                     newUpcData.OfferAvailability = offer.availability;
                     newUpcData.OfferLink = offer.link;
-                    newUpcData.OfferUpdatedT = DateTimeOffset.FromUnixTimeSeconds(offer.updated_t).DateTime;
+                    if (offer.updated_t > 0)
+                    {
+                        newUpcData.OfferUpdatedT = DateTimeOffset.FromUnixTimeSeconds(offer.updated_t).UtcDateTime;
+                    }
+                }
+
+                // Another request may have inserted the same UPC while we were calling the API.
+                existing = await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == newUpcData.Upc);
+                if (existing != null)
+                {
+                    return existing;
                 }
 
                 _db.ItemData.Add(newUpcData);
@@ -87,33 +101,38 @@ namespace SaveItForPantry.Services
             }
             catch (HttpRequestException ex)
             {
-                switch (ex.StatusCode)
-                {
-                    case System.Net.HttpStatusCode.BadRequest:
-                        Console.WriteLine("INVALID_QUERY: missing required parameters");
-                        break;
-                    case System.Net.HttpStatusCode.NotFound:
-                        Console.WriteLine("NOT_FOUND: no match was found");
-                        break;
-                    case System.Net.HttpStatusCode.TooManyRequests:
-                        Console.WriteLine("EXCEED_LIMIT: exceed request limit");
-                        break;
-                    case System.Net.HttpStatusCode.InternalServerError:
-                        Console.WriteLine("SERVER_ERR: internal server error");
-                        break;
-                    default:
-                        Console.WriteLine($"An unexpected error occurred: {ex.Message}");
-                        break;
-                }
+                _logger.LogWarning(ex, "UPC API HTTP error for {Upc} (status {StatusCode})", upc, ex.StatusCode);
+                return null;
+            }
+            catch (NotSupportedException ex)
+            {
+                _logger.LogWarning(ex, "UPC API returned unsupported content for {Upc}", upc);
+                return null;
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "UPC API JSON parse failed for {Upc}", upc);
+                return null;
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogWarning(ex, "UPC save conflict for {Upc}; reloading local row", upc);
+                return await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == upc);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected UPC lookup failure for {Upc}", upc);
                 return null;
             }
         }
 
         public async Task<ItemData?> GetByIdAsync(int id) =>
-            await _db.ItemData.FirstOrDefaultAsync(x => x.Id == id);
+            await _db.ItemData.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
 
         public async Task<ItemData> CreateAsync(ItemData entity)
         {
+            entity.Upc = entity.Upc.Trim();
+            await EnsureUpcIsUniqueAsync(entity.Upc, excludeId: null);
             _db.ItemData.Add(entity);
             await _db.SaveChangesAsync();
             return entity;
@@ -121,15 +140,61 @@ namespace SaveItForPantry.Services
 
         public async Task UpdateAsync(ItemData entity)
         {
-            _db.ItemData.Update(entity);
+            entity.Upc = entity.Upc.Trim();
+            await EnsureUpcIsUniqueAsync(entity.Upc, excludeId: entity.Id);
+
+            var tracked = await _db.ItemData.FirstOrDefaultAsync(x => x.Id == entity.Id)
+                ?? throw new InvalidOperationException($"Item {entity.Id} was not found.");
+
+            tracked.Upc = entity.Upc;
+            tracked.Ean = entity.Ean;
+            tracked.Title = entity.Title;
+            tracked.Description = entity.Description;
+            tracked.Brand = entity.Brand;
+            tracked.Model = entity.Model;
+            tracked.Color = entity.Color;
+            tracked.Size = entity.Size;
+            tracked.Dimension = entity.Dimension;
+            tracked.Weight = entity.Weight;
+            tracked.Category = entity.Category;
+            tracked.Currency = entity.Currency;
+            tracked.LowestRecordedPrice = entity.LowestRecordedPrice;
+            tracked.HighestRecordedPrice = entity.HighestRecordedPrice;
+            tracked.ImageUrl = entity.ImageUrl;
+            tracked.OfferMerchant = entity.OfferMerchant;
+            tracked.OfferDomain = entity.OfferDomain;
+            tracked.OfferTitle = entity.OfferTitle;
+            tracked.OfferCurrency = entity.OfferCurrency;
+            tracked.OfferListPrice = entity.OfferListPrice;
+            tracked.OfferPrice = entity.OfferPrice;
+            tracked.OfferShipping = entity.OfferShipping;
+            tracked.OfferCondition = entity.OfferCondition;
+            tracked.OfferAvailability = entity.OfferAvailability;
+            tracked.OfferLink = entity.OfferLink;
+            tracked.OfferUpdatedT = entity.OfferUpdatedT;
+
             await _db.SaveChangesAsync();
+        }
+
+        public async Task<ItemData> SaveAsync(ItemData entity)
+        {
+            if (entity.Id == 0)
+            {
+                return await CreateAsync(entity);
+            }
+
+            await UpdateAsync(entity);
+            return await GetByIdAsync(entity.Id) ?? entity;
         }
 
         public async Task<ItemData[]> SearchLocalAsync(string filter)
         {
             var q = _db.ItemData.AsQueryable();
             if (!string.IsNullOrWhiteSpace(filter))
-                q = q.Where(x => x.Upc.Contains(filter) || (x.Title ?? "").ToLower().Contains(filter.ToLower()));
+            {
+                var term = filter.ToLower();
+                q = q.Where(x => x.Upc.Contains(filter) || (x.Title ?? "").ToLower().Contains(term));
+            }
             return await q.OrderByDescending(x => x.RetrievedAt).ToArrayAsync();
         }
 
@@ -139,7 +204,10 @@ namespace SaveItForPantry.Services
             if (!string.IsNullOrWhiteSpace(upcFilter))
                 q = q.Where(x => x.Upc == upcFilter);
             if (!string.IsNullOrWhiteSpace(titleFilter))
-                q = q.Where(x => (x.Title ?? "").ToLower().Contains(titleFilter.ToLower()));
+            {
+                var term = titleFilter.ToLower();
+                q = q.Where(x => (x.Title ?? "").ToLower().Contains(term));
+            }
             return await q.OrderByDescending(x => x.RetrievedAt).ToArrayAsync();
         }
 
@@ -156,7 +224,7 @@ namespace SaveItForPantry.Services
                 var item = await GetUpcDataByUpcAsync(upcFilter);
                 if (item is not null)
                 {
-                    return new[] { item };
+                    return [item];
                 }
             }
 
@@ -165,11 +233,35 @@ namespace SaveItForPantry.Services
 
         public async Task DeleteAsync(ItemData entity)
         {
-            _db.ItemData.Remove(entity);
+            var tracked = await _db.ItemData.FirstOrDefaultAsync(x => x.Id == entity.Id);
+            if (tracked is null)
+            {
+                return;
+            }
+
+            _db.ItemData.Remove(tracked);
             await _db.SaveChangesAsync();
         }
 
         public async Task<ItemData[]> GetAllAsync() =>
             await _db.ItemData.OrderByDescending(x => x.RetrievedAt).ToArrayAsync();
+
+        public async Task<(int LocationCount, int ShoppingListCount)> GetUsageCountsAsync(int itemDataId)
+        {
+            var locationCount = await _db.LocationItems.CountAsync(li => li.ItemDataId == itemDataId);
+            var shoppingListCount = await _db.ShoppingListItems.CountAsync(sli => sli.ItemDataId == itemDataId);
+            return (locationCount, shoppingListCount);
+        }
+
+        private async Task EnsureUpcIsUniqueAsync(string upc, int? excludeId)
+        {
+            var duplicate = await _db.ItemData.AnyAsync(x =>
+                x.Upc == upc && (!excludeId.HasValue || x.Id != excludeId.Value));
+
+            if (duplicate)
+            {
+                throw new InvalidOperationException($"A product with UPC '{upc}' already exists.");
+            }
+        }
     }
 }

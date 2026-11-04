@@ -2,14 +2,14 @@
 @using MudBlazor
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@inject ItemService UpcService
+@inject ItemService ItemService
 @inject ShoppingListService ShoppingListService
 @inject IDialogService DialogService
 
 <MudDialog>
     <TitleContent>Add Item to Shopping List</TitleContent>
     <DialogContent>
-        @if (ShoppingListId == null)
+        @if (ShoppingListId is null)
         {
             <MudSelect T="int" Label="Shopping List" @bind-Value="selectedShoppingListId" Required="true">
                 @foreach (var list in shoppingLists)
@@ -18,18 +18,22 @@
                 }
             </MudSelect>
         }
-        <MudAutocomplete T="ItemData" Label="Item" @bind-Value="SelectedUpc" SearchFunc="@SearchUpcs"
-                         ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)" Required="true"
+        <MudAutocomplete T="ItemData"
+                         Label="Item"
+                         @bind-Value="SelectedUpc"
+                         SearchFunc="@SearchUpcs"
+                         ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)"
+                         Required="true"
                          CoerceText="false" />
         @if (SelectedUpc == null && !string.IsNullOrWhiteSpace(SearchTerm))
         {
-            <MudButton OnClick="SearchApiAndAddUpc">Search API and Add UPC</MudButton>
+            <MudButton Class="mt-2" OnClick="SearchApiAndAddUpc">Search API and Add UPC</MudButton>
         }
-        <MudNumericField Label="Quantity To Buy" @bind-Value="Quantity" Required="true" Min="1" />
+        <MudNumericField Label="Quantity To Buy" @bind-Value="Quantity" Required="true" Min="1" Class="mt-2" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(SelectedUpc?.Id <= 0)">Add</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!CanSubmit)">Add</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -45,14 +49,19 @@
     private int Quantity { get; set; } = 1;
     private string SearchTerm { get; set; } = string.Empty;
 
+    private bool CanSubmit =>
+        SelectedUpc is { Id: > 0 } &&
+        Quantity >= 1 &&
+        selectedShoppingListId > 0;
+
     protected override async Task OnInitializedAsync()
     {
-        if (ShoppingListId == null)
+        if (ShoppingListId is null)
         {
             shoppingLists = await ShoppingListService.GetShoppingListsAsync();
-            if (shoppingLists.Any())
+            if (shoppingLists.Count > 0)
             {
-                selectedShoppingListId = shoppingLists.First().Id;
+                selectedShoppingListId = shoppingLists[0].Id;
             }
         }
         else
@@ -67,23 +76,8 @@
         {
             SearchTerm = Upc;
             var results = await SearchUpcs(Upc, CancellationToken.None);
-            if (results.Any())
-            {
-                SelectedUpc = results.First();
-                StateHasChanged();
-            }
-        }
-    }
-
-    private async Task LoadUpcByInitialAsync()
-    {
-        if (!string.IsNullOrEmpty(Upc))
-        {
-            var upcData = await UpcService.GetUpcDataByUpcAsync(Upc);
-            if (upcData != null)
-            {
-                SelectedUpc = upcData;
-            }
+            SelectedUpc = results.FirstOrDefault();
+            StateHasChanged();
         }
     }
 
@@ -94,29 +88,44 @@
         {
             return Enumerable.Empty<ItemData>();
         }
-        var results = await UpcService.SearchLocalAsync(value);
-        return results;
+        return await ItemService.SearchLocalAsync(value);
     }
 
-    private async void SearchApiAndAddUpc()
+    private async Task SearchApiAndAddUpc()
     {
         var parameters = new DialogParameters { ["Upc"] = SearchTerm };
         var dialog = await DialogService.ShowAsync<SearchApiAndAddItemDialog>("Search API and Add UPC", parameters);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false })
         {
             SelectedUpc = result.Data as ItemData;
+            StateHasChanged();
         }
     }
 
+    private void Submit()
+    {
+        if (!CanSubmit || SelectedUpc is null)
+        {
+            return;
+        }
 
-    void Submit() => MudDialog.Close(DialogResult.Ok(new DialogResultData { Upc = SelectedUpc!.Upc, Quantity = Quantity, ShoppingListId = selectedShoppingListId }));
-    void Cancel() => MudDialog.Cancel();
+        MudDialog.Close(DialogResult.Ok(new DialogResultData
+        {
+            Upc = SelectedUpc.Upc,
+            ItemDataId = SelectedUpc.Id,
+            Quantity = Quantity,
+            ShoppingListId = selectedShoppingListId
+        }));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
 
     public class DialogResultData
     {
         public string Upc { get; set; } = string.Empty;
+        public int ItemDataId { get; set; }
         public int Quantity { get; set; }
         public int ShoppingListId { get; set; }
     }

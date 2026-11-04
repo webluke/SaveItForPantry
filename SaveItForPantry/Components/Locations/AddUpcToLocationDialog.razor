@@ -2,24 +2,29 @@
 @using MudBlazor
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@inject ItemService UpcService
+@inject ItemService ItemService
 @inject IDialogService DialogService
 
 <MudDialog>
     <TitleContent>Add Item to Location</TitleContent>
     <DialogContent>
-        <MudAutocomplete T="ItemData" Label="Item" @bind-Value="SelectedUpc" SearchFunc="@SearchUpcs"
-                         ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)" Required="true" />
+        <MudAutocomplete T="ItemData"
+                         Label="Item"
+                         @bind-Value="SelectedUpc"
+                         SearchFunc="@SearchUpcs"
+                         ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)"
+                         Required="true"
+                         CoerceText="false" />
         @if (SelectedUpc == null && !string.IsNullOrWhiteSpace(SearchTerm))
         {
-            <MudButton OnClick="SearchApiAndAddUpc">Search API and Add UPC</MudButton>
+            <MudButton Class="mt-2" OnClick="SearchApiAndAddUpc">Search API and Add UPC</MudButton>
         }
-        <MudNumericField Label="Quantity" @bind-Value="Quantity" Required="true" Min="1" />
+        <MudNumericField Label="Quantity" @bind-Value="Quantity" Required="true" Min="1" Class="mt-2" />
         <MudDatePicker Label="Expiration Date" @bind-Date="ExpirationDate" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="SelectedUpc == null">Add</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="SelectedUpc == null || Quantity < 1">Add</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -38,11 +43,8 @@
         {
             SearchTerm = Upc;
             var results = await SearchUpcs(Upc, CancellationToken.None);
-            if (results.Any())
-            {
-                SelectedUpc = results.First();
-                StateHasChanged();
-            }
+            SelectedUpc = results.FirstOrDefault();
+            StateHasChanged();
         }
     }
 
@@ -53,28 +55,44 @@
         {
             return Enumerable.Empty<ItemData>();
         }
-        var results = await UpcService.SearchLocalAsync(value);
-        return results;
+        return await ItemService.SearchLocalAsync(value);
     }
 
-    private async void SearchApiAndAddUpc()
+    private async Task SearchApiAndAddUpc()
     {
         var parameters = new DialogParameters { ["Upc"] = SearchTerm };
         var dialog = await DialogService.ShowAsync<SearchApiAndAddItemDialog>("Search API and Add UPC", parameters);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false })
         {
             SelectedUpc = result.Data as ItemData;
+            StateHasChanged();
         }
     }
 
-    void Submit() => MudDialog.Close(DialogResult.Ok(new DialogResultData { Upc = SelectedUpc!.Upc, Quantity = Quantity, ExpirationDate = ExpirationDate }));
-    void Cancel() => MudDialog.Cancel();
+    private void Submit()
+    {
+        if (SelectedUpc is null || Quantity < 1)
+        {
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new DialogResultData
+        {
+            Upc = SelectedUpc.Upc,
+            ItemDataId = SelectedUpc.Id,
+            Quantity = Quantity,
+            ExpirationDate = ExpirationDate
+        }));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
 
     public class DialogResultData
     {
         public string Upc { get; set; } = string.Empty;
+        public int ItemDataId { get; set; }
         public int Quantity { get; set; }
         public DateTime? ExpirationDate { get; set; }
     }

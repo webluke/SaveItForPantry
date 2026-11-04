@@ -3,15 +3,16 @@
 @using SaveItForPantry.Services
 @inject ItemService ItemService
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>Add UPC</TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="upcToSearch" Label="UPC" Required="true" />
+        <MudTextField @bind-Value="upcToSearch" Label="UPC" Required="true" RequiredError="UPC is required" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="SearchAndEditUpc">Search</MudButton>
+        <MudButton Color="Color.Primary" OnClick="SearchAndEditUpc" Disabled="@string.IsNullOrWhiteSpace(upcToSearch)">Search</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -20,32 +21,39 @@
 
     [Parameter] public string upcToSearch { get; set; } = string.Empty;
 
-    private async void SearchAndEditUpc()
+    private async Task SearchAndEditUpc()
     {
+        if (string.IsNullOrWhiteSpace(upcToSearch))
+        {
+            return;
+        }
+
         ItemData? upcData = null;
 
-        var localResults = await ItemService.SearchLocalAsync(upcToSearch);
-        if (localResults.Any())
+        try
         {
-            upcData = localResults.First();
+            var localResults = await ItemService.SearchLocalAsync(upcToSearch);
+            upcData = localResults.FirstOrDefault(x => x.Upc == upcToSearch) ?? localResults.FirstOrDefault();
+
+            if (upcData is null)
+            {
+                upcData = await ItemService.GetUpcDataByUpcAsync(upcToSearch);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            upcData = await ItemService.GetUpcDataByUpcAsync(upcToSearch);
+            Snackbar.Add($"Lookup failed: {ex.Message}", Severity.Warning);
         }
 
-        if (upcData == null)
-        {
-            upcData = new ItemData { Upc = upcToSearch };
-        }
+        upcData ??= new ItemData { Upc = upcToSearch.Trim() };
 
         var parameters = new DialogParameters { ["UpcData"] = upcData };
-        var dialog = await DialogService.ShowAsync<EditItemDialog>("Edit Item", parameters);
+        var dialog = await DialogService.ShowAsync<EditItemDialog>(upcData.Id == 0 ? "Create Item" : "Edit Item", parameters);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false })
         {
-            MudDialog.Close(DialogResult.Ok(true));
+            MudDialog.Close(DialogResult.Ok(result.Data));
         }
         else
         {
@@ -53,5 +61,5 @@
         }
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Cancel();
 }

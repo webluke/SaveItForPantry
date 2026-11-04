@@ -1,95 +1,96 @@
 @using MudBlazor
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@inject ItemService UpcService
+@inject ItemService ItemService
+@inject ISnackbar Snackbar
 
 <MudDialog>
-    <TitleContent>Edit UPC</TitleContent>
+    <TitleContent>@(draft.Id == 0 ? "Create Item" : "Edit Item")</TitleContent>
     <DialogContent>
         <MudGrid>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Upc" Label="UPC" />
+                <MudTextField @bind-Value="draft.Upc" Label="UPC" Required="true" RequiredError="UPC is required" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Ean" Label="EAN" />
+                <MudTextField @bind-Value="draft.Ean" Label="EAN" />
             </MudItem>
             <MudItem xs="12">
-                <MudTextField @bind-Value="UpcData.Title" Label="Title" />
+                <MudTextField @bind-Value="draft.Title" Label="Title" Required="true" RequiredError="Title is required" />
             </MudItem>
             <MudItem xs="12">
-                <MudTextField @bind-Value="UpcData.Description" Label="Description" Lines="5" />
+                <MudTextField @bind-Value="draft.Description" Label="Description" Lines="5" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Brand" Label="Brand" />
+                <MudTextField @bind-Value="draft.Brand" Label="Brand" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Model" Label="Model" />
+                <MudTextField @bind-Value="draft.Model" Label="Model" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Color" Label="Color" />
+                <MudTextField @bind-Value="draft.Color" Label="Color" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Size" Label="Size" />
+                <MudTextField @bind-Value="draft.Size" Label="Size" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Dimension" Label="Dimension" />
+                <MudTextField @bind-Value="draft.Dimension" Label="Dimension" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Weight" Label="Weight" />
+                <MudTextField @bind-Value="draft.Weight" Label="Weight" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Category" Label="Category" />
+                <MudTextField @bind-Value="draft.Category" Label="Category" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.Currency" Label="Currency" />
+                <MudTextField @bind-Value="draft.Currency" Label="Currency" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.LowestRecordedPrice" Label="Lowest Price" />
+                <MudNumericField @bind-Value="draft.LowestRecordedPrice" Label="Lowest Price" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.HighestRecordedPrice" Label="Highest Price" />
+                <MudNumericField @bind-Value="draft.HighestRecordedPrice" Label="Highest Price" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.ImageUrl" Label="Image URL" />
+                <MudTextField @bind-Value="draft.ImageUrl" Label="Image URL" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferMerchant" Label="Offer Merchant" />
+                <MudTextField @bind-Value="draft.OfferMerchant" Label="Offer Merchant" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferDomain" Label="Offer Domain" />
+                <MudTextField @bind-Value="draft.OfferDomain" Label="Offer Domain" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferTitle" Label="Offer Title" />
+                <MudTextField @bind-Value="draft.OfferTitle" Label="Offer Title" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferCurrency" Label="Offer Currency" />
+                <MudTextField @bind-Value="draft.OfferCurrency" Label="Offer Currency" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferListPrice" Label="Offer List Price" />
+                <MudNumericField @bind-Value="draft.OfferListPrice" Label="Offer List Price" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferPrice" Label="Offer Price" />
+                <MudNumericField @bind-Value="draft.OfferPrice" Label="Offer Price" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferShipping" Label="Offer Shipping" />
+                <MudTextField @bind-Value="draft.OfferShipping" Label="Offer Shipping" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferCondition" Label="Offer Condition" />
+                <MudTextField @bind-Value="draft.OfferCondition" Label="Offer Condition" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferAvailability" Label="Offer Availability" />
+                <MudTextField @bind-Value="draft.OfferAvailability" Label="Offer Availability" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferLink" Label="Offer Link" />
+                <MudTextField @bind-Value="draft.OfferLink" Label="Offer Link" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="UpcData.OfferUpdatedT" Label="Offer Updated T" />
+                <MudDatePicker @bind-Date="draft.OfferUpdatedT" Label="Offer Updated" />
             </MudItem>
         </MudGrid>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!CanSave)">Save</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -97,11 +98,70 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public ItemData UpcData { get; set; } = new();
 
-    private async void Submit()
+    private ItemData draft = new();
+
+    private bool CanSave =>
+        !string.IsNullOrWhiteSpace(draft.Upc) &&
+        !string.IsNullOrWhiteSpace(draft.Title);
+
+    protected override void OnParametersSet()
     {
-        await UpcService.UpdateAsync(UpcData);
-        MudDialog.Close(DialogResult.Ok(UpcData));
+        draft = Clone(UpcData);
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private async Task Submit()
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        try
+        {
+            var saved = await ItemService.SaveAsync(draft);
+            MudDialog.Close(DialogResult.Ok(saved));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to save item: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private static ItemData Clone(ItemData source) => new()
+    {
+        Id = source.Id,
+        Upc = source.Upc,
+        Ean = source.Ean,
+        Title = source.Title,
+        Description = source.Description,
+        Brand = source.Brand,
+        Model = source.Model,
+        Color = source.Color,
+        Size = source.Size,
+        Dimension = source.Dimension,
+        Weight = source.Weight,
+        Category = source.Category,
+        Currency = source.Currency,
+        LowestRecordedPrice = source.LowestRecordedPrice,
+        HighestRecordedPrice = source.HighestRecordedPrice,
+        ImageUrl = source.ImageUrl,
+        OfferMerchant = source.OfferMerchant,
+        OfferDomain = source.OfferDomain,
+        OfferTitle = source.OfferTitle,
+        OfferCurrency = source.OfferCurrency,
+        OfferListPrice = source.OfferListPrice,
+        OfferPrice = source.OfferPrice,
+        OfferShipping = source.OfferShipping,
+        OfferCondition = source.OfferCondition,
+        OfferAvailability = source.OfferAvailability,
+        OfferLink = source.OfferLink,
+        OfferUpdatedT = source.OfferUpdatedT,
+        RetrievedAt = source.RetrievedAt
+    };
 }

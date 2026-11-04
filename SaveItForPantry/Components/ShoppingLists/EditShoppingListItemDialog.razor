@@ -4,13 +4,13 @@
 <MudDialog>
     <TitleContent>Edit Item Quantity</TitleContent>
     <DialogContent>
-        <MudText Typo="Typo.body1" Class="mb-2">@Item.ItemData?.Title (UPC: @Item.ItemData?.Upc)</MudText>
+        <MudText Typo="Typo.body1" Class="mb-2">@(Item.ItemData?.Title ?? "Unknown") (UPC: @(Item.ItemData?.Upc ?? "N/A"))</MudText>
         <MudNumericField Label="Quantity To Buy" @bind-Value="QuantityToBuy" Required="true" Min="1" />
         <MudSwitch @bind-Value="InCart" Label="In Cart" Color="Color.Primary" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(QuantityToBuy < 1)">Save</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -29,6 +29,11 @@
 
     private void Submit()
     {
+        if (QuantityToBuy < 1)
+        {
+            return;
+        }
+
         Item.Quantity = QuantityToBuy;
         Item.InCart = InCart;
         MudDialog.Close(DialogResult.Ok(Item));

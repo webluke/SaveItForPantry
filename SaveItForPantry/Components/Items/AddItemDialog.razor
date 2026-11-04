@@ -1,19 +1,20 @@
 @using MudBlazor
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@inject ItemService UpcService
+@inject ItemService ItemService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>Add New UPC</TitleContent>
     <DialogContent>
-        <MudTextField Label="UPC" @bind-Value="Upc" Required="true" />
-        <MudTextField Label="Title" @bind-Value="Title" Required="true" />
+        <MudTextField Label="UPC" @bind-Value="Upc" Required="true" RequiredError="UPC is required" />
+        <MudTextField Label="Title" @bind-Value="Title" Required="true" RequiredError="Title is required" />
         <MudTextField Label="Description" @bind-Value="Description" />
         <MudTextField Label="Brand" @bind-Value="Brand" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Add</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!CanSubmit)">Add</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -25,20 +26,40 @@
     public string Description { get; set; } = string.Empty;
     public string Brand { get; set; } = string.Empty;
 
-    private async void Submit()
-    {
-        var newUpc = new ItemData
-        {
-            Upc = Upc,
-            Title = Title,
-            Description = Description,
-            Brand = Brand,
-            RetrievedAt = DateTime.UtcNow
-        };
+    private bool CanSubmit =>
+        !string.IsNullOrWhiteSpace(Upc) &&
+        !string.IsNullOrWhiteSpace(Title);
 
-        var createdUpc = await UpcService.CreateAsync(newUpc);
-        MudDialog.Close(DialogResult.Ok(createdUpc));
+    private async Task Submit()
+    {
+        if (!CanSubmit)
+        {
+            return;
+        }
+
+        try
+        {
+            var newUpc = new ItemData
+            {
+                Upc = Upc.Trim(),
+                Title = Title.Trim(),
+                Description = Description,
+                Brand = Brand,
+                RetrievedAt = DateTime.UtcNow
+            };
+
+            var createdUpc = await ItemService.CreateAsync(newUpc);
+            MudDialog.Close(DialogResult.Ok(createdUpc));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to add item: {ex.Message}", Severity.Error);
+        }
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Cancel();
 }

@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SaveItForPantry.Data
 {
@@ -10,7 +9,7 @@ namespace SaveItForPantry.Data
 
         [Required]
         public int ShoppingListId { get; set; }
-        public ShoppingList ShoppingList { get; set; }
+        public ShoppingList? ShoppingList { get; set; }
 
         [Required]
         public int ItemDataId { get; set; }

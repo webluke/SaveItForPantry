@@ -6,12 +6,12 @@
 <MudDialog>
     <TitleContent>Edit Item</TitleContent>
     <DialogContent>
-        <MudNumericField @bind-Value="LocationItem.Quantity" Label="Quantity" Required="true" Min="1" />
-        <MudDatePicker @bind-Date="LocationItem.ExpirationDate" Label="Expiration Date" />
+        <MudNumericField @bind-Value="quantity" Label="Quantity" Required="true" Min="1" />
+        <MudDatePicker @bind-Date="expirationDate" Label="Expiration Date" Clearable="true" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(quantity < 1)">Save</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -19,11 +19,27 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public LocationItem LocationItem { get; set; } = new();
 
-    private async void Submit()
+    private int quantity = 1;
+    private DateTime? expirationDate;
+
+    protected override void OnParametersSet()
     {
+        quantity = LocationItem.Quantity;
+        expirationDate = LocationItem.ExpirationDate;
+    }
+
+    private async Task Submit()
+    {
+        if (quantity < 1)
+        {
+            return;
+        }
+
+        LocationItem.Quantity = quantity;
+        LocationItem.ExpirationDate = expirationDate;
         await LocationService.UpdateLocationItemAsync(LocationItem);
         MudDialog.Close(DialogResult.Ok(true));
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Cancel();
 }

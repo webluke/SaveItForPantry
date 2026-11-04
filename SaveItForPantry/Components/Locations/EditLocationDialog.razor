@@ -6,11 +6,11 @@
 <MudDialog>
     <TitleContent>Edit Location</TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="Location.Name" Label="Location Name" Required="true" />
+        <MudTextField @bind-Value="editName" Label="Location Name" Required="true" RequiredError="Name is required" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@string.IsNullOrWhiteSpace(editName)">Save</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -18,11 +18,24 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public Location Location { get; set; } = new();
 
-    private async void Submit()
+    private string editName = string.Empty;
+
+    protected override void OnParametersSet()
     {
+        editName = Location.Name;
+    }
+
+    private async Task Submit()
+    {
+        if (string.IsNullOrWhiteSpace(editName))
+        {
+            return;
+        }
+
+        Location.Name = editName.Trim();
         await LocationService.UpdateLocationAsync(Location);
         MudDialog.Close(DialogResult.Ok(true));
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Cancel();
 }

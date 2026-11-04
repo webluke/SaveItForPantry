@@ -3,7 +3,7 @@
 <MudDialog>
     <TitleContent>Add New Location</TitleContent>
     <DialogContent>
-        <MudTextField Label="Location Name" @bind-Value="LocationName" Required="true" />
+        <MudTextField Label="Location Name" @bind-Value="LocationName" Required="true" RequiredError="Name is required" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
@@ -15,6 +15,15 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public string LocationName { get; set; } = string.Empty;
 
-    void Submit() => MudDialog.Close(DialogResult.Ok(LocationName));
-    void Cancel() => MudDialog.Cancel();
+    private void Submit()
+    {
+        if (string.IsNullOrWhiteSpace(LocationName))
+        {
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(LocationName.Trim()));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
 }

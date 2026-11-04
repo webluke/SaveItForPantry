@@ -1,8 +1,6 @@
-
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
 @using MudBlazor
-
 @inject LocationService LocationService
 
 <MudDialog>
@@ -10,55 +8,73 @@
         <MudText Typo="Typo.h6">Store Item</MudText>
     </TitleContent>
     <DialogContent>
-        <MudSelect T="Location" @bind-Value="selectedLocation" Label="Select Location">
-            @foreach (var location in locations)
-            {
-                <MudSelectItem T="Location" Value="location">@location.Name</MudSelectItem>
-            }
-        </MudSelect>
-        <MudNumericField @bind-Value="quantityToStore" Label="Quantity to Store" Min="1" Max="@Item.Quantity" />
-        <MudDatePicker @bind-Date="expirationDate" Label="Expiration Date" />
+        @if (locations.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning">No locations available. Create a location first.</MudAlert>
+        }
+        else
+        {
+            <MudSelect T="int" @bind-Value="selectedLocationId" Label="Select Location" Required="true">
+                @foreach (var location in locations)
+                {
+                    <MudSelectItem T="int" Value="@location.Id">@location.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudNumericField @bind-Value="quantityToStore" Label="Quantity to Store" Min="1" Max="@Item.Quantity" />
+            <MudDatePicker @bind-Date="expirationDate" Label="Expiration Date" Clearable="true" />
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Store">Store</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Store" Disabled="@(locations.Count == 0 || selectedLocationId <= 0 || quantityToStore < 1)">Store</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
-    [Parameter] public ShoppingListItem Item { get; set; }
+    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public ShoppingListItem Item { get; set; } = default!;
 
     private List<Location> locations = new();
-    private Location selectedLocation;
+    private int selectedLocationId;
     private int quantityToStore = 1;
-    private DateTime? expirationDate = null;
+    private DateTime? expirationDate;
 
     protected override async Task OnInitializedAsync()
     {
         locations = await LocationService.GetLocationsAsync();
-        if (locations.Any())
+        if (locations.Count > 0)
         {
-            selectedLocation = locations.First();
+            selectedLocationId = locations[0].Id;
         }
+        quantityToStore = Math.Max(1, Item.Quantity);
     }
 
-    private void Cancel()
-    {
-        MudDialog.Cancel();
-    }
+    private void Cancel() => MudDialog.Cancel();
 
     private void Store()
     {
-        if (selectedLocation != null)
+        if (selectedLocationId <= 0 || quantityToStore < 1)
         {
-            MudDialog.Close(DialogResult.Ok(new DialogResultData { Location = selectedLocation, Quantity = quantityToStore, ExpirationDate = expirationDate }));
+            return;
         }
+
+        var selectedLocation = locations.FirstOrDefault(l => l.Id == selectedLocationId);
+        if (selectedLocation is null)
+        {
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new DialogResultData
+        {
+            LocationId = selectedLocation.Id,
+            Quantity = quantityToStore,
+            ExpirationDate = expirationDate
+        }));
     }
 
     public class DialogResultData
     {
-        public Location Location { get; set; }
+        public int LocationId { get; set; }
         public int Quantity { get; set; }
         public DateTime? ExpirationDate { get; set; }
     }

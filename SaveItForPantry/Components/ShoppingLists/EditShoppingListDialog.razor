@@ -3,7 +3,7 @@
 <MudDialog>
     <TitleContent>Edit Shopping List</TitleContent>
     <DialogContent>
-        <MudTextField Label="Shopping List Name" @bind-Value="ListName" Required="true" />
+        <MudTextField Label="Shopping List Name" @bind-Value="ListName" Required="true" RequiredError="Name is required" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
@@ -15,6 +15,15 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public string ListName { get; set; } = string.Empty;
 
-    private void Submit() => MudDialog.Close(DialogResult.Ok(ListName));
+    private void Submit()
+    {
+        if (string.IsNullOrWhiteSpace(ListName))
+        {
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(ListName.Trim()));
+    }
+
     private void Cancel() => MudDialog.Cancel();
 }

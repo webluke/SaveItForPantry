@@ -2,11 +2,11 @@
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
 @using MudBlazor
+@using Microsoft.AspNetCore.Authorization
 @inject ShoppingListService ShoppingListService
 @inject NavigationManager NavigationManager
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@using Microsoft.AspNetCore.Authorization
 
 @attribute [Authorize]
 
@@ -14,38 +14,39 @@
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Shopping Lists</MudText>
-<MudButton Variant="Variant.Filled" Color="Color.Primary" @onclick="AddShoppingList">Add New Shopping List</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddShoppingList">Add New Shopping List</MudButton>
 
-@if (shoppingLists == null)
-{
+    @if (shoppingLists is null)
+    {
         <MudAlert Severity="Severity.Info">Loading . . . </MudAlert>
-}
-else if (shoppingLists.Count == 0)
-{
+    }
+    else if (shoppingLists.Count == 0)
+    {
         <MudAlert Severity="Severity.Info">No Shopping Lists Yet.</MudAlert>
-}
-else
-{
-    <MudTable Items="shoppingLists" Hover="true" Breakpoint="Breakpoint.Sm">
-        <HeaderContent>
-            <MudTh>Id</MudTh>
-            <MudTh>Name</MudTh>
-            <MudTh>Items (Types / Total)</MudTh>
-            <MudTh>Actions</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Id">@context.Id</MudTd>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Items (Types / Total)">@context.Items.Count / @context.Items.Sum(i => i.Quantity)</MudTd>
-            <MudTd DataLabel="Actions">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="() => NavigateToDetails(context.Id)">View / Edit</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" @onclick="() => EditShoppingList(context)">Edit</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" @onclick="() => RemoveShoppingList(context)">Remove</MudButton>
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
+    }
+    else
+    {
+        <MudTable Items="shoppingLists" Hover="true" Breakpoint="Breakpoint.Sm" Class="mt-3">
+            <HeaderContent>
+                <MudTh>Id</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Items (Types / Total)</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Id">@context.Id</MudTd>
+                <MudTd DataLabel="Name">@context.Name</MudTd>
+                <MudTd DataLabel="Items (Types / Total)">@context.Items.Count / @context.Items.Sum(i => i.Quantity)</MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => NavigateToDetails(context.Id)">View / Edit</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="() => EditShoppingList(context)">Rename</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveShoppingList(context)">Remove</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
 </MudContainer>
+
 @code {
     private List<ShoppingList>? shoppingLists;
 
@@ -66,18 +67,17 @@ else
 
     private async Task AddShoppingList()
     {
-        var parameters = new DialogParameters();
-        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await DialogService.ShowAsync<AddShoppingListDialog>("Add New Shopping List", parameters, options);
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<AddShoppingListDialog>("Add New Shopping List", options);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false, Data: not null })
         {
             var name = result.Data.ToString();
             if (!string.IsNullOrWhiteSpace(name))
             {
-                var newList = new ShoppingList { Name = name };
-                await ShoppingListService.CreateShoppingListAsync(newList);
+                await ShoppingListService.CreateShoppingListAsync(new ShoppingList { Name = name.Trim() });
+                Snackbar.Add("Shopping list created!", Severity.Success);
                 await LoadShoppingListsAsync();
             }
         }
@@ -86,16 +86,16 @@ else
     private async Task EditShoppingList(ShoppingList list)
     {
         var parameters = new DialogParameters { ["ListName"] = list.Name };
-        var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
         var dialog = await DialogService.ShowAsync<EditShoppingListDialog>("Edit Shopping List", parameters, options);
         var result = await dialog.Result;
 
-        if (!result.Canceled)
+        if (result is { Canceled: false, Data: not null })
         {
             var newName = result.Data.ToString();
             if (!string.IsNullOrWhiteSpace(newName) && newName != list.Name)
             {
-                list.Name = newName;
+                list.Name = newName.Trim();
                 await ShoppingListService.UpdateShoppingListAsync(list);
                 await LoadShoppingListsAsync();
                 Snackbar.Add("Shopping list updated!", Severity.Success);
@@ -108,7 +108,8 @@ else
         var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             $"Are you sure you want to remove '{list.Name}' and all its items?",
-            yesText: "Remove", cancelText: "Cancel");
+            yesText: "Remove",
+            cancelText: "Cancel");
 
         if (yesNo == true)
         {
@@ -117,5 +118,4 @@ else
             Snackbar.Add("Shopping list removed!", Severity.Success);
         }
     }
-
 }

@@ -1,4 +1,5 @@
 @using Microsoft.JSInterop
+@implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 
 <MudDialog>
@@ -15,6 +16,7 @@
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
 
     private DotNetObjectReference<ScanBarcodeDialog>? dotNetHelper;
+    private bool scannerStarted;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -22,23 +24,46 @@
         {
             dotNetHelper = DotNetObjectReference.Create(this);
             await JSRuntime.InvokeVoidAsync("startScanner", dotNetHelper);
+            scannerStarted = true;
         }
     }
 
     [JSInvokable]
-    public void OnBarcodeScanned(string barcode)
+    public async Task OnBarcodeScanned(string barcode)
     {
+        await StopScannerAsync();
         MudDialog.Close(DialogResult.Ok(barcode));
     }
 
-    void Cancel()
+    private async Task Cancel()
     {
+        await StopScannerAsync();
         MudDialog.Cancel();
     }
 
-    public void Dispose()
+    private async Task StopScannerAsync()
     {
-        JSRuntime.InvokeVoidAsync("stopScanner");
+        if (!scannerStarted)
+        {
+            return;
+        }
+
+        scannerStarted = false;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("stopScanner");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopScannerAsync();
         dotNetHelper?.Dispose();
     }
 }

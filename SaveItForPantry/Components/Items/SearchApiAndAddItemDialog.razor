@@ -1,7 +1,8 @@
 @using MudBlazor
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
-@inject ItemService UpcService
+@inject ItemService ItemService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>Search API and Add UPC</TitleContent>
@@ -10,16 +11,20 @@
         {
             <MudProgressCircular Indeterminate="true" />
         }
-        else if (UpcData != null)
+        else if (draft != null)
         {
-            <MudTextField Label="UPC" @bind-Value="UpcData.Upc" Required="true" />
-            <MudTextField Label="Title" @bind-Value="UpcData.Title" Required="true" />
-            <MudTextField Label="Description" @bind-Value="UpcData.Description" />
-            <MudTextField Label="Brand" @bind-Value="UpcData.Brand" />
+            @if (AlreadySaved)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-2">Found and saved from the UPC API. You can edit details below.</MudAlert>
+            }
+            <MudTextField Label="UPC" @bind-Value="draft.Upc" Required="true" />
+            <MudTextField Label="Title" @bind-Value="draft.Title" Required="true" />
+            <MudTextField Label="Description" @bind-Value="draft.Description" />
+            <MudTextField Label="Brand" @bind-Value="draft.Brand" />
         }
         else
         {
-            <MudText>UPC not found. You can add it manually.</MudText>
+            <MudText Class="mb-2">UPC not found. You can add it manually.</MudText>
             <MudTextField Label="UPC" @bind-Value="ManualUpc" Required="true" />
             <MudTextField Label="Title" @bind-Value="ManualTitle" Required="true" />
             <MudTextField Label="Description" @bind-Value="ManualDescription" />
@@ -28,7 +33,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">Add</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!CanSubmit || IsLoading)">@(AlreadySaved ? "Save" : "Add")</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -37,45 +42,114 @@
     [Parameter] public string Upc { get; set; } = string.Empty;
 
     private bool IsLoading { get; set; } = true;
-    private ItemData? UpcData { get; set; }
+    private bool AlreadySaved { get; set; }
+    private ItemData? draft;
 
     private string ManualUpc { get; set; } = string.Empty;
     private string ManualTitle { get; set; } = string.Empty;
     private string ManualDescription { get; set; } = string.Empty;
     private string ManualBrand { get; set; } = string.Empty;
 
+    private bool CanSubmit =>
+        draft is not null
+            ? !string.IsNullOrWhiteSpace(draft.Upc) && !string.IsNullOrWhiteSpace(draft.Title)
+            : !string.IsNullOrWhiteSpace(ManualUpc) && !string.IsNullOrWhiteSpace(ManualTitle);
+
     protected override async Task OnInitializedAsync()
     {
-        UpcData = await UpcService.GetUpcDataByUpcAsync(Upc);
-        if (UpcData == null)
+        try
         {
+            var found = await ItemService.GetUpcDataByUpcAsync(Upc);
+            if (found is not null)
+            {
+                AlreadySaved = true;
+                draft = Clone(found);
+            }
+            else
+            {
+                ManualUpc = Upc;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Lookup failed: {ex.Message}", Severity.Warning);
             ManualUpc = Upc;
         }
-        IsLoading = false;
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
-    private async void Submit()
+    private async Task Submit()
     {
-        if (UpcData != null)
+        if (!CanSubmit)
         {
-            var createdUpc = await UpcService.CreateAsync(UpcData);
-            MudDialog.Close(DialogResult.Ok(createdUpc));
+            return;
         }
-        else
+
+        try
         {
+            if (draft != null)
+            {
+                var saved = await ItemService.SaveAsync(draft);
+                MudDialog.Close(DialogResult.Ok(saved));
+                return;
+            }
+
             var newUpc = new ItemData
             {
-                Upc = ManualUpc,
-                Title = ManualTitle,
+                Upc = ManualUpc.Trim(),
+                Title = ManualTitle.Trim(),
                 Description = ManualDescription,
                 Brand = ManualBrand,
                 RetrievedAt = DateTime.UtcNow
             };
 
-            var createdUpc = await UpcService.CreateAsync(newUpc);
+            var createdUpc = await ItemService.CreateAsync(newUpc);
             MudDialog.Close(DialogResult.Ok(createdUpc));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to save item: {ex.Message}", Severity.Error);
         }
     }
 
-    void Cancel() => MudDialog.Cancel();
+    private void Cancel() => MudDialog.Cancel();
+
+    private static ItemData Clone(ItemData source) => new()
+    {
+        Id = source.Id,
+        Upc = source.Upc,
+        Ean = source.Ean,
+        Title = source.Title,
+        Description = source.Description,
+        Brand = source.Brand,
+        Model = source.Model,
+        Color = source.Color,
+        Size = source.Size,
+        Dimension = source.Dimension,
+        Weight = source.Weight,
+        Category = source.Category,
+        Currency = source.Currency,
+        LowestRecordedPrice = source.LowestRecordedPrice,
+        HighestRecordedPrice = source.HighestRecordedPrice,
+        ImageUrl = source.ImageUrl,
+        OfferMerchant = source.OfferMerchant,
+        OfferDomain = source.OfferDomain,
+        OfferTitle = source.OfferTitle,
+        OfferCurrency = source.OfferCurrency,
+        OfferListPrice = source.OfferListPrice,
+        OfferPrice = source.OfferPrice,
+        OfferShipping = source.OfferShipping,
+        OfferCondition = source.OfferCondition,
+        OfferAvailability = source.OfferAvailability,
+        OfferLink = source.OfferLink,
+        OfferUpdatedT = source.OfferUpdatedT,
+        RetrievedAt = source.RetrievedAt
+    };
 }

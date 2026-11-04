@@ -8,7 +8,8 @@ namespace SaveItForPantry.Data
         public int Id { get; set; }
 
         [Required]
-        public string Upc { get; set; }
+        [MaxLength(64)]
+        public string Upc { get; set; } = string.Empty;
 
         public string? Ean { get; set; }
         public string? Title { get; set; }
