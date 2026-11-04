@@ -90,6 +90,12 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        @if (draft.Id != 0)
+        {
+            <MudButton Color="Color.Info" Variant="Variant.Outlined" OnClick="RescanFromApi" Disabled="@rescanning">
+                @(rescanning ? "Rescanning…" : "Rescan API")
+            </MudButton>
+        }
         <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(!CanSave)">Save</MudButton>
     </DialogActions>
 </MudDialog>
@@ -99,6 +105,7 @@
     [Parameter] public ItemData UpcData { get; set; } = new();
 
     private ItemData draft = new();
+    private bool rescanning;
 
     private bool CanSave =>
         !string.IsNullOrWhiteSpace(draft.Upc) &&
@@ -128,6 +135,36 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Unable to save item: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RescanFromApi()
+    {
+        if (draft.Id == 0 || rescanning || string.IsNullOrWhiteSpace(draft.Upc))
+        {
+            return;
+        }
+
+        rescanning = true;
+        try
+        {
+            var preview = await ItemService.FetchUpcFromApiAsync(draft.Upc, draft.Id);
+            if (preview is null)
+            {
+                Snackbar.Add("UPC API returned no data for this product.", Severity.Warning);
+                return;
+            }
+
+            draft = Clone(preview);
+            Snackbar.Add("API data loaded into the form. Review and save to keep it.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to rescan UPC: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            rescanning = false;
         }
     }
 

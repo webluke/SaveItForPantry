@@ -35,57 +35,18 @@ namespace SaveItForPantry.Services
 
             try
             {
-                var client = _httpFactory.CreateClient("upc");
-                var url = $"prod/trial/lookup?upc={Uri.EscapeDataString(upc)}";
-                var resp = await client.GetFromJsonAsync<UPCLookUpResponse>(url, _jsonOptions);
-
-                if (resp?.items is null || resp.items.Length == 0)
+                var apiItem = await LookupUpcFromApiAsync(upc);
+                if (apiItem is null)
                 {
                     return null;
                 }
 
-                var apiItem = resp.items[0];
-
                 var newUpcData = new ItemData
                 {
                     Upc = string.IsNullOrWhiteSpace(apiItem.upc) ? upc : apiItem.upc.Trim(),
-                    Ean = apiItem.ean,
-                    Title = apiItem.title,
-                    Description = apiItem.description,
-                    Brand = apiItem.brand,
-                    Model = apiItem.model,
-                    Dimension = apiItem.dimension,
-                    Weight = apiItem.weight,
-                    Category = apiItem.category,
-                    Currency = apiItem.currency,
-                    LowestRecordedPrice = apiItem.lowest_recorded_price,
-                    HighestRecordedPrice = apiItem.highest_recorded_price,
                     RetrievedAt = DateTime.UtcNow
                 };
-
-                if (apiItem.images != null && apiItem.images.Length > 0)
-                {
-                    newUpcData.ImageUrl = apiItem.images[0];
-                }
-
-                if (apiItem.offers != null && apiItem.offers.Length > 0)
-                {
-                    var offer = apiItem.offers[0];
-                    newUpcData.OfferMerchant = offer.merchant;
-                    newUpcData.OfferDomain = offer.domain;
-                    newUpcData.OfferTitle = offer.title;
-                    newUpcData.OfferCurrency = offer.currency;
-                    newUpcData.OfferListPrice = offer.list_price;
-                    newUpcData.OfferPrice = offer.price;
-                    newUpcData.OfferShipping = offer.shipping;
-                    newUpcData.OfferCondition = offer.condition;
-                    newUpcData.OfferAvailability = offer.availability;
-                    newUpcData.OfferLink = offer.link;
-                    if (offer.updated_t > 0)
-                    {
-                        newUpcData.OfferUpdatedT = DateTimeOffset.FromUnixTimeSeconds(offer.updated_t).UtcDateTime;
-                    }
-                }
+                ApplyApiItem(newUpcData, apiItem, upc);
 
                 // Another request may have inserted the same UPC while we were calling the API.
                 existing = await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == newUpcData.Upc);
@@ -123,6 +84,130 @@ namespace SaveItForPantry.Services
             {
                 _logger.LogError(ex, "Unexpected UPC lookup failure for {Upc}", upc);
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Looks up the UPC API and returns a detached preview for review.
+        /// Does not write to the database — caller should SaveAsync after accepting.
+        /// Preserves Id, Color, and Size from the existing item.
+        /// </summary>
+        public async Task<ItemData?> FetchUpcFromApiAsync(string upc, int existingItemId)
+        {
+            if (string.IsNullOrWhiteSpace(upc))
+            {
+                return null;
+            }
+
+            upc = upc.Trim();
+
+            var existing = await GetByIdAsync(existingItemId);
+            if (existing is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var apiItem = await LookupUpcFromApiAsync(upc);
+                if (apiItem is null)
+                {
+                    return null;
+                }
+
+                var preview = new ItemData
+                {
+                    Id = existing.Id,
+                    Color = existing.Color,
+                    Size = existing.Size,
+                    RetrievedAt = DateTime.UtcNow
+                };
+                ApplyApiItem(preview, apiItem, upc);
+                return preview;
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex, "UPC API HTTP error during rescan for {Upc} (status {StatusCode})", upc, ex.StatusCode);
+                return null;
+            }
+            catch (NotSupportedException ex)
+            {
+                _logger.LogWarning(ex, "UPC API returned unsupported content during rescan for {Upc}", upc);
+                return null;
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "UPC API JSON parse failed during rescan for {Upc}", upc);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected UPC rescan failure for {Upc}", upc);
+                return null;
+            }
+        }
+
+        private async Task<Item?> LookupUpcFromApiAsync(string upc)
+        {
+            var client = _httpFactory.CreateClient("upc");
+            var url = $"prod/trial/lookup?upc={Uri.EscapeDataString(upc)}";
+            var resp = await client.GetFromJsonAsync<UPCLookUpResponse>(url, _jsonOptions);
+
+            if (resp?.items is null || resp.items.Length == 0)
+            {
+                return null;
+            }
+
+            return resp.items[0];
+        }
+
+        private static void ApplyApiItem(ItemData target, Item apiItem, string fallbackUpc)
+        {
+            target.Upc = string.IsNullOrWhiteSpace(apiItem.upc) ? fallbackUpc : apiItem.upc.Trim();
+            target.Ean = apiItem.ean;
+            target.Title = apiItem.title;
+            target.Description = apiItem.description;
+            target.Brand = apiItem.brand;
+            target.Model = apiItem.model;
+            target.Dimension = apiItem.dimension;
+            target.Weight = apiItem.weight;
+            target.Category = apiItem.category;
+            target.Currency = apiItem.currency;
+            target.LowestRecordedPrice = apiItem.lowest_recorded_price;
+            target.HighestRecordedPrice = apiItem.highest_recorded_price;
+
+            target.ImageUrl = apiItem.images is { Length: > 0 } ? apiItem.images[0] : null;
+
+            if (apiItem.offers is { Length: > 0 })
+            {
+                var offer = apiItem.offers[0];
+                target.OfferMerchant = offer.merchant;
+                target.OfferDomain = offer.domain;
+                target.OfferTitle = offer.title;
+                target.OfferCurrency = offer.currency;
+                target.OfferListPrice = offer.list_price;
+                target.OfferPrice = offer.price;
+                target.OfferShipping = offer.shipping;
+                target.OfferCondition = offer.condition;
+                target.OfferAvailability = offer.availability;
+                target.OfferLink = offer.link;
+                target.OfferUpdatedT = offer.updated_t > 0
+                    ? DateTimeOffset.FromUnixTimeSeconds(offer.updated_t).UtcDateTime
+                    : null;
+            }
+            else
+            {
+                target.OfferMerchant = null;
+                target.OfferDomain = null;
+                target.OfferTitle = null;
+                target.OfferCurrency = null;
+                target.OfferListPrice = null;
+                target.OfferPrice = null;
+                target.OfferShipping = null;
+                target.OfferCondition = null;
+                target.OfferAvailability = null;
+                target.OfferLink = null;
+                target.OfferUpdatedT = null;
             }
         }
 
@@ -172,6 +257,7 @@ namespace SaveItForPantry.Services
             tracked.OfferAvailability = entity.OfferAvailability;
             tracked.OfferLink = entity.OfferLink;
             tracked.OfferUpdatedT = entity.OfferUpdatedT;
+            tracked.RetrievedAt = entity.RetrievedAt;
 
             await _db.SaveChangesAsync();
         }

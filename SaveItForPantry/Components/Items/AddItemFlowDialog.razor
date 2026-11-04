@@ -8,7 +8,11 @@
 <MudDialog>
     <TitleContent>Add UPC</TitleContent>
     <DialogContent>
-        <MudTextField @bind-Value="upcToSearch" Label="UPC" Required="true" RequiredError="UPC is required" />
+        <MudTextField @bind-Value="upcToSearch"
+                      Label="UPC"
+                      Required="true"
+                      RequiredError="UPC is required"
+                      Immediate="true" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>

@@ -109,6 +109,12 @@
             </MudGrid>
             <div style="margin-top:1rem;">
                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Save</MudButton>
+                @if (item.Id != 0)
+                {
+                    <MudButton ButtonType="ButtonType.Button" Variant="Variant.Filled" Color="Color.Info" OnClick="RescanFromApi" Disabled="@rescanning">
+                        @(rescanning ? "Rescanning…" : "Rescan API")
+                    </MudButton>
+                }
                 <MudButton ButtonType="ButtonType.Button" Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
             </div>
         </EditForm>
@@ -124,6 +130,7 @@
 
     private ItemData? item;
     private bool notFound;
+    private bool rescanning;
 
     protected override async Task OnInitializedAsync()
     {
@@ -161,6 +168,36 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Unable to save item: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RescanFromApi()
+    {
+        if (item is null || item.Id == 0 || rescanning || string.IsNullOrWhiteSpace(item.Upc))
+        {
+            return;
+        }
+
+        rescanning = true;
+        try
+        {
+            var preview = await ItemService.FetchUpcFromApiAsync(item.Upc, item.Id);
+            if (preview is null)
+            {
+                Snackbar.Add("UPC API returned no data for this product.", Severity.Warning);
+                return;
+            }
+
+            item = preview;
+            Snackbar.Add("API data loaded into the form. Review and save to keep it.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to rescan UPC: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            rescanning = false;
         }
     }
 
