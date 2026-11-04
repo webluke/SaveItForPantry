@@ -16,7 +16,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "dotnetRunMessages": true,
-      "applicationUrl": "https://*:7266;http://localhost:5295"
+      "applicationUrl": "https://localhost:7266;http://localhost:5295"
     },
     "WSL": {
       "commandName": "WSL2",

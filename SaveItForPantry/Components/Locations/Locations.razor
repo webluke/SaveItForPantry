@@ -67,7 +67,7 @@ else
         string newLocationName = "";
         var parameters = new DialogParameters { ["LocationName"] = newLocationName };
         var options = new DialogOptions() { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = DialogService.Show<AddLocationDialog>("Add New Location", parameters, options);
+        var dialog = await DialogService.ShowAsync<AddLocationDialog>("Add New Location", parameters, options);
         var result = await dialog.Result;
 
         if (!result.Canceled)
@@ -98,7 +98,7 @@ else
 
     private async void RemoveLocation(Location location)
     {
-        var yesNo = await DialogService.ShowMessageBox(
+        var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             $"Are you sure you want to remove the '{location.Name}' location and all its items?",
             yesText: "Remove", cancelText: "Cancel");

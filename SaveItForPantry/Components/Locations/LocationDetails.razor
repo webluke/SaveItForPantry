@@ -204,7 +204,7 @@ else
 
     private async void RemoveLocationItem(LocationItem item)
     {
-        var yesNo = await DialogService.ShowMessageBox(
+        var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             "Are you sure you want to remove this item from the location?",
             yesText: "Remove", cancelText: "Cancel");

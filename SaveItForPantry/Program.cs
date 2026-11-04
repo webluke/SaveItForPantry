@@ -5,7 +5,6 @@ using MudBlazor.Services;
 using SaveItForPantry.Components;
 using SaveItForPantry.Components.Account;
 using SaveItForPantry.Data;
-using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 using SaveItForPantry.Services;
 
 var builder = WebApplication.CreateBuilder(args);

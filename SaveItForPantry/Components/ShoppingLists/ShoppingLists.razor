@@ -105,7 +105,7 @@ else
 
     private async Task RemoveShoppingList(ShoppingList list)
     {
-        var yesNo = await DialogService.ShowMessageBox(
+        var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             $"Are you sure you want to remove '{list.Name}' and all its items?",
             yesText: "Remove", cancelText: "Cancel");

@@ -18,10 +18,10 @@
 
 <div style="margin-bottom:1rem;">
     <MudAutocomplete T="ItemData" Label="Search" @bind-Value="selectedUpc" SearchFunc="@SearchUpcs"
-                     ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)" PreserveText="true">
-        <NotFoundContent>
+                     ToStringFunc="@(u => u?.Title ?? u?.Upc ?? string.Empty)" CoerceText="false">
+        <NoItemsTemplate>
             <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" @onclick="AddNewItem">Add New UPC</MudButton>
-        </NotFoundContent>
+        </NoItemsTemplate>
     </MudAutocomplete>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="ShowAddItemFlowDialog">Add UPC</MudButton>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" @onclick="AddProduct">Add Product</MudButton>
@@ -166,7 +166,7 @@ else
 
     private async void RemoveItem(ItemData item)
     {
-        var yesNo = await DialogService.ShowMessageBox(
+        var yesNo = await DialogService.ShowMessageBoxAsync(
             "Confirm Removal",
             "Are you sure you want to remove this Item?",
             yesText: "Remove", cancelText: "Cancel");
