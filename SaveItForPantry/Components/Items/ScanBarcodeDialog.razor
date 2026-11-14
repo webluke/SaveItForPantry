@@ -17,6 +17,7 @@
 
     private DotNetObjectReference<ScanBarcodeDialog>? dotNetHelper;
     private bool scannerStarted;
+    private bool scanHandled;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -31,6 +32,12 @@
     [JSInvokable]
     public async Task OnBarcodeScanned(string barcode)
     {
+        if (scanHandled)
+        {
+            return;
+        }
+
+        scanHandled = true;
         await StopScannerAsync();
         MudDialog.Close(DialogResult.Ok(barcode));
     }

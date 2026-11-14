@@ -44,7 +44,7 @@
         }
         else
         {
-            <MudTable Items="shoppingList.Items" Hover="true" Class="fill-height mt-3" Breakpoint="Breakpoint.Md">
+            <MudTable Items="shoppingList.Items.OrderBy(i => i.InCart).ThenBy(i => i.ItemData?.Title)" Hover="true" Class="fill-height mt-3" Breakpoint="Breakpoint.Md">
                 <HeaderContent>
                     <MudTh>Image</MudTh>
                     <MudTh>UPC</MudTh>
@@ -201,24 +201,39 @@
             return;
         }
 
-        await LocationService.AddItemToLocationAsync(
-            dialogResult.LocationId,
-            item.ItemDataId,
-            dialogResult.Quantity,
-            dialogResult.ExpirationDate);
-
-        item.Quantity -= dialogResult.Quantity;
-        if (item.Quantity <= 0)
+        var quantity = Math.Min(dialogResult.Quantity, item.Quantity);
+        if (quantity < 1)
         {
-            await ShoppingListService.RemoveItemFromShoppingListAsync(item.Id);
-        }
-        else
-        {
-            await ShoppingListService.UpdateShoppingListItemAsync(item);
+            Snackbar.Add("Quantity to store must be at least 1.", Severity.Warning);
+            return;
         }
 
-        Snackbar.Add("Item stored successfully!", Severity.Success);
-        await LoadShoppingListAsync();
+        try
+        {
+            await LocationService.AddItemToLocationAsync(
+                dialogResult.LocationId,
+                item.ItemDataId,
+                quantity,
+                dialogResult.ExpirationDate);
+
+            item.Quantity -= quantity;
+            if (item.Quantity <= 0)
+            {
+                await ShoppingListService.RemoveItemFromShoppingListAsync(item.Id);
+            }
+            else
+            {
+                await ShoppingListService.UpdateShoppingListItemAsync(item);
+            }
+
+            Snackbar.Add("Item stored successfully!", Severity.Success);
+            await LoadShoppingListAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to store item: {ex.Message}", Severity.Error);
+            await LoadShoppingListAsync();
+        }
     }
 
     private async Task ShowScanBarcodeDialog()
@@ -231,16 +246,8 @@
             return;
         }
 
-        var scanned = result.Data.ToString() ?? string.Empty;
-        ItemData? itemData = null;
-
-        var localResults = await ItemService.SearchLocalAsync(scanned);
-        itemData = localResults.FirstOrDefault(x => x.Upc == scanned) ?? localResults.FirstOrDefault();
-
-        if (itemData is null)
-        {
-            itemData = await ItemService.GetUpcDataByUpcAsync(scanned);
-        }
+        var scanned = (result.Data.ToString() ?? string.Empty).Trim();
+        var itemData = await ItemService.GetUpcDataByUpcAsync(scanned);
 
         if (itemData is null)
         {

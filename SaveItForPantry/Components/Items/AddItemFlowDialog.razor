@@ -36,13 +36,7 @@
 
         try
         {
-            var localResults = await ItemService.SearchLocalAsync(upcToSearch);
-            upcData = localResults.FirstOrDefault(x => x.Upc == upcToSearch) ?? localResults.FirstOrDefault();
-
-            if (upcData is null)
-            {
-                upcData = await ItemService.GetUpcDataByUpcAsync(upcToSearch);
-            }
+            upcData = await ItemService.GetUpcDataByUpcAsync(upcToSearch);
         }
         catch (Exception ex)
         {

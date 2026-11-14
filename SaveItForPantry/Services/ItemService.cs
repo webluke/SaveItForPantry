@@ -27,7 +27,7 @@ namespace SaveItForPantry.Services
 
             upc = upc.Trim();
 
-            var existing = await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == upc);
+            var existing = await FindTrackedByUpcAsync(upc);
             if (existing != null)
             {
                 return existing;
@@ -49,14 +49,24 @@ namespace SaveItForPantry.Services
                 ApplyApiItem(newUpcData, apiItem, upc);
 
                 // Another request may have inserted the same UPC while we were calling the API.
-                existing = await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == newUpcData.Upc);
+                existing = await FindTrackedByUpcAsync(newUpcData.Upc);
                 if (existing != null)
                 {
                     return existing;
                 }
 
                 _db.ItemData.Add(newUpcData);
-                await _db.SaveChangesAsync();
+                try
+                {
+                    await _db.SaveChangesAsync();
+                }
+                catch (DbUpdateException ex)
+                {
+                    Detach(newUpcData);
+                    _logger.LogWarning(ex, "UPC save conflict for {Upc}; reloading local row", newUpcData.Upc);
+                    return await FindTrackedByUpcAsync(newUpcData.Upc)
+                        ?? await FindTrackedByUpcAsync(upc);
+                }
 
                 return newUpcData;
             }
@@ -74,11 +84,6 @@ namespace SaveItForPantry.Services
             {
                 _logger.LogWarning(ex, "UPC API JSON parse failed for {Upc}", upc);
                 return null;
-            }
-            catch (DbUpdateException ex)
-            {
-                _logger.LogWarning(ex, "UPC save conflict for {Upc}; reloading local row", upc);
-                return await _db.ItemData.FirstOrDefaultAsync(x => x.Upc == upc);
             }
             catch (Exception ex)
             {
@@ -219,7 +224,21 @@ namespace SaveItForPantry.Services
             entity.Upc = entity.Upc.Trim();
             await EnsureUpcIsUniqueAsync(entity.Upc, excludeId: null);
             _db.ItemData.Add(entity);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                Detach(entity);
+                if (IsDuplicateKey(ex))
+                {
+                    throw new InvalidOperationException($"A product with UPC '{entity.Upc}' already exists.", ex);
+                }
+
+                throw;
+            }
+
             return entity;
         }
 
@@ -259,7 +278,20 @@ namespace SaveItForPantry.Services
             tracked.OfferUpdatedT = entity.OfferUpdatedT;
             tracked.RetrievedAt = entity.RetrievedAt;
 
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                Detach(tracked);
+                if (IsDuplicateKey(ex))
+                {
+                    throw new InvalidOperationException($"A product with UPC '{entity.Upc}' already exists.", ex);
+                }
+
+                throw;
+            }
         }
 
         public async Task<ItemData> SaveAsync(ItemData entity)
@@ -278,8 +310,11 @@ namespace SaveItForPantry.Services
             var q = _db.ItemData.AsQueryable();
             if (!string.IsNullOrWhiteSpace(filter))
             {
-                var term = filter.ToLower();
-                q = q.Where(x => x.Upc.Contains(filter) || (x.Title ?? "").ToLower().Contains(term));
+                var term = filter.Trim().ToLower();
+                q = q.Where(x =>
+                    x.Upc.ToLower().Contains(term) ||
+                    (x.Title ?? "").ToLower().Contains(term) ||
+                    (x.Brand ?? "").ToLower().Contains(term));
             }
             return await q.OrderByDescending(x => x.RetrievedAt).ToArrayAsync();
         }
@@ -288,11 +323,16 @@ namespace SaveItForPantry.Services
         {
             var q = _db.ItemData.AsQueryable();
             if (!string.IsNullOrWhiteSpace(upcFilter))
-                q = q.Where(x => x.Upc == upcFilter);
+            {
+                var candidates = UpcCandidates(upcFilter);
+                q = q.Where(x => candidates.Contains(x.Upc));
+            }
             if (!string.IsNullOrWhiteSpace(titleFilter))
             {
-                var term = titleFilter.ToLower();
-                q = q.Where(x => (x.Title ?? "").ToLower().Contains(term));
+                var term = titleFilter.Trim().ToLower();
+                q = q.Where(x =>
+                    (x.Title ?? "").ToLower().Contains(term) ||
+                    (x.Brand ?? "").ToLower().Contains(term));
             }
             return await q.OrderByDescending(x => x.RetrievedAt).ToArrayAsync();
         }
@@ -341,12 +381,70 @@ namespace SaveItForPantry.Services
 
         private async Task EnsureUpcIsUniqueAsync(string upc, int? excludeId)
         {
+            if (excludeId is int id)
+            {
+                var currentUpc = await _db.ItemData.AsNoTracking()
+                    .Where(x => x.Id == id)
+                    .Select(x => x.Upc)
+                    .FirstOrDefaultAsync();
+                if (string.Equals(currentUpc, upc, StringComparison.Ordinal))
+                {
+                    return;
+                }
+            }
+
+            var candidates = UpcCandidates(upc);
             var duplicate = await _db.ItemData.AnyAsync(x =>
-                x.Upc == upc && (!excludeId.HasValue || x.Id != excludeId.Value));
+                candidates.Contains(x.Upc) && (!excludeId.HasValue || x.Id != excludeId.Value));
 
             if (duplicate)
             {
                 throw new InvalidOperationException($"A product with UPC '{upc}' already exists.");
+            }
+        }
+
+        private async Task<ItemData?> FindTrackedByUpcAsync(string upc)
+        {
+            var term = upc.Trim();
+            var candidates = UpcCandidates(term);
+            var matches = await _db.ItemData.Where(x => candidates.Contains(x.Upc)).ToListAsync();
+            return matches.FirstOrDefault(x => x.Upc == term) ?? matches.FirstOrDefault();
+        }
+
+        /// <summary>
+        /// UPC-A (12) and EAN-13 (leading 0 plus the same 12 digits) are the same grocery barcode.
+        /// </summary>
+        private static List<string> UpcCandidates(string upc)
+        {
+            var term = upc.Trim();
+            var candidates = new List<string>(2) { term };
+            if (term.Length is 12 or 13 && term.All(char.IsDigit))
+            {
+                if (term.Length == 12)
+                {
+                    candidates.Add("0" + term);
+                }
+                else if (term[0] == '0')
+                {
+                    candidates.Add(term[1..]);
+                }
+            }
+
+            return candidates;
+        }
+
+        private static bool IsDuplicateKey(DbUpdateException ex)
+        {
+            var message = ex.InnerException?.Message ?? ex.Message;
+            return message.Contains("Duplicate", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void Detach(ItemData entity)
+        {
+            var entry = _db.Entry(entity);
+            if (entry.State != EntityState.Detached)
+            {
+                entry.State = EntityState.Detached;
             }
         }
     }

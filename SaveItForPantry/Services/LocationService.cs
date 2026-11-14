@@ -40,24 +40,26 @@ namespace SaveItForPantry.Services
         {
             if (quantity <= 0)
             {
-                return;
+                throw new InvalidOperationException("Quantity must be at least 1.");
             }
 
             var locationExists = await _db.Locations.AnyAsync(l => l.Id == locationId);
             var itemExists = await _db.ItemData.AnyAsync(i => i.Id == itemDataId);
             if (!locationExists || !itemExists)
             {
-                return;
+                throw new InvalidOperationException("That location or product no longer exists.");
             }
 
-            var locationItem = await _db.LocationItems.FirstOrDefaultAsync(li =>
-                li.LocationId == locationId &&
-                li.ItemDataId == itemDataId &&
-                li.ExpirationDate == expirationDate);
+            var expiration = NormalizeExpiration(expirationDate);
+            var existingItems = await _db.LocationItems
+                .Where(li => li.LocationId == locationId && li.ItemDataId == itemDataId)
+                .ToListAsync();
 
+            var locationItem = existingItems.FirstOrDefault(li => SameExpiration(li.ExpirationDate, expiration));
             if (locationItem != null)
             {
                 locationItem.Quantity += quantity;
+                locationItem.ExpirationDate = expiration;
             }
             else
             {
@@ -66,13 +68,30 @@ namespace SaveItForPantry.Services
                     LocationId = locationId,
                     ItemDataId = itemDataId,
                     Quantity = quantity,
-                    ExpirationDate = expirationDate,
-                    ShortId = GenerateShortId()
+                    ExpirationDate = expiration,
+                    ShortId = await GenerateUniqueShortIdAsync()
                 };
                 _db.LocationItems.Add(locationItem);
             }
 
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                var entry = _db.Entry(locationItem);
+                if (entry.State == EntityState.Added)
+                {
+                    entry.State = EntityState.Detached;
+                }
+                else
+                {
+                    await entry.ReloadAsync();
+                }
+
+                throw;
+            }
         }
 
         public async Task UpdateLocationAsync(Location location)
@@ -100,17 +119,60 @@ namespace SaveItForPantry.Services
             }
         }
 
-        public async Task UpdateLocationItemAsync(LocationItem locationItem)
+        /// <summary>
+        /// Returns true when this row was combined with another batch of the same product and expiration date.
+        /// </summary>
+        public async Task<bool> UpdateLocationItemAsync(LocationItem locationItem)
         {
             var tracked = await _db.LocationItems.FirstOrDefaultAsync(li => li.Id == locationItem.Id);
             if (tracked is null)
             {
-                return;
+                return false;
             }
 
-            tracked.Quantity = locationItem.Quantity;
-            tracked.ExpirationDate = locationItem.ExpirationDate;
-            await _db.SaveChangesAsync();
+            var expiration = NormalizeExpiration(locationItem.ExpirationDate);
+            var siblings = await _db.LocationItems
+                .Where(li => li.Id != tracked.Id && li.LocationId == tracked.LocationId && li.ItemDataId == tracked.ItemDataId)
+                .ToListAsync();
+            var matches = siblings.Where(li => SameExpiration(li.ExpirationDate, expiration)).ToList();
+
+            tracked.Quantity = locationItem.Quantity + matches.Sum(match => match.Quantity);
+            tracked.ExpirationDate = expiration;
+            if (matches.Count > 0)
+            {
+                _db.LocationItems.RemoveRange(matches);
+            }
+
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                foreach (var match in matches)
+                {
+                    var siblingEntry = _db.Entry(match);
+                    if (siblingEntry.State == EntityState.Deleted)
+                    {
+                        siblingEntry.State = EntityState.Unchanged;
+                    }
+                }
+
+                await _db.Entry(tracked).ReloadAsync();
+                throw;
+            }
+
+            return matches.Count > 0;
+        }
+
+        public async Task<List<LocationItem>> GetItemsForProductAsync(int itemDataId)
+        {
+            return await _db.LocationItems
+                .AsNoTracking()
+                .Include(li => li.Location)
+                .Where(li => li.ItemDataId == itemDataId)
+                .OrderBy(li => li.ExpirationDate)
+                .ToListAsync();
         }
 
         public async Task DecrementItemQuantityAsync(int locationItemId)
@@ -143,9 +205,24 @@ namespace SaveItForPantry.Services
             }
         }
 
-        private static string GenerateShortId()
+        private async Task<string> GenerateUniqueShortIdAsync()
         {
-            return Nanoid.Generate(Nanoid.Alphabets.NoLookAlikes, 4);
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                var shortId = Nanoid.Generate(Nanoid.Alphabets.NoLookAlikes, 4);
+                var exists = await _db.LocationItems.AnyAsync(li => li.ShortId == shortId);
+                if (!exists)
+                {
+                    return shortId;
+                }
+            }
+
+            return Nanoid.Generate(Nanoid.Alphabets.NoLookAlikes, 8);
         }
+
+        private static DateTime? NormalizeExpiration(DateTime? expirationDate) => expirationDate?.Date;
+
+        private static bool SameExpiration(DateTime? left, DateTime? right) =>
+            NormalizeExpiration(left) == NormalizeExpiration(right);
     }
 }

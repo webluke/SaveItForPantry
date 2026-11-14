@@ -6,6 +6,8 @@
 @using MudBlazor
 @using Microsoft.AspNetCore.Authorization
 @inject ItemService ItemService
+@inject LocationService LocationService
+@inject ShoppingListService ShoppingListService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 
@@ -25,6 +27,62 @@
     }
     else
     {
+        @if (item.Id != 0)
+        {
+            <MudText Typo="Typo.h5" GutterBottom="true">In the pantry</MudText>
+            @if (placements.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-3">Not stored in any location.</MudAlert>
+            }
+            else
+            {
+                <MudTable Items="placements" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Class="mb-4">
+                    <HeaderContent>
+                        <MudTh>Location</MudTh>
+                        <MudTh>Quantity</MudTh>
+                        <MudTh>Expires</MudTh>
+                        <MudTh>Short ID</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Location">
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="@($"/locations/{context.LocationId}")">@(context.Location?.Name ?? "Unknown")</MudButton>
+                        </MudTd>
+                        <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
+                        <MudTd DataLabel="Expires">
+                            @if (context.ExpirationDate is DateTime expires)
+                            {
+                                <MudText Color="@(expires.Date < DateTime.Today ? Color.Error : Color.Default)">@expires.ToShortDateString()</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Short ID">@context.ShortId</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+
+            <MudText Typo="Typo.h5" GutterBottom="true">On shopping lists</MudText>
+            @if (listPlacements.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-3">Not on a shopping list.</MudAlert>
+            }
+            else
+            {
+                <MudTable Items="listPlacements" Hover="true" Dense="true" Breakpoint="Breakpoint.Sm" Class="mb-4">
+                    <HeaderContent>
+                        <MudTh>List</MudTh>
+                        <MudTh>Quantity</MudTh>
+                        <MudTh>In Cart</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="List">
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="@($"/shoppinglists/{context.ShoppingListId}")">@(context.ShoppingList?.Name ?? "Unknown")</MudButton>
+                        </MudTd>
+                        <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
+                        <MudTd DataLabel="In Cart">@(context.InCart ? "Yes" : "No")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        }
+
         <EditForm Model="item" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
             <MudGrid>
@@ -131,18 +189,66 @@
     private ItemData? item;
     private bool notFound;
     private bool rescanning;
+    private List<LocationItem> placements = [];
+    private List<ShoppingListItem> listPlacements = [];
+    private int loadedId = -1;
+    private string? loadedUpc;
+    private int loadVersion;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         var isNewRoute = NavigationManager.Uri.Contains("/items/new", StringComparison.OrdinalIgnoreCase);
         if (isNewRoute || Id == 0)
         {
-            item = new ItemData { Upc = Upc ?? string.Empty };
+            var upc = Upc ?? string.Empty;
+            if (loadedId == 0 && string.Equals(loadedUpc, upc, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            item = new ItemData { Upc = upc };
+            notFound = false;
+            loadedId = 0;
+            loadedUpc = upc;
+            placements = [];
+            listPlacements = [];
             return;
         }
 
-        item = await ItemService.GetByIdAsync(Id);
+        if (loadedId == Id)
+        {
+            return;
+        }
+
+        var version = ++loadVersion;
+        loadedId = Id;
+        item = null;
+        notFound = false;
+        placements = [];
+        listPlacements = [];
+
+        var loaded = await ItemService.GetByIdAsync(Id);
+        if (version != loadVersion)
+        {
+            return;
+        }
+
+        item = loaded;
         notFound = item is null;
+        if (item is null)
+        {
+            return;
+        }
+
+        var locationItems = await LocationService.GetItemsForProductAsync(item.Id);
+        var shoppingItems = await ShoppingListService.GetItemsForProductAsync(item.Id);
+        if (version != loadVersion)
+        {
+            return;
+        }
+
+        placements = locationItems;
+        listPlacements = shoppingItems;
     }
 
     private async Task SaveAsync()

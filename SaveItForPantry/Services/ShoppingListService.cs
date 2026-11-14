@@ -35,38 +35,65 @@ namespace SaveItForPantry.Services
             return shoppingList;
         }
 
+        public async Task<List<ShoppingListItem>> GetItemsForProductAsync(int itemDataId)
+        {
+            return await _db.ShoppingListItems
+                .AsNoTracking()
+                .Include(sli => sli.ShoppingList)
+                .Where(sli => sli.ItemDataId == itemDataId)
+                .ToListAsync();
+        }
+
         public async Task AddItemToShoppingListAsync(int shoppingListId, int itemDataId, int quantityToBuy)
         {
             if (quantityToBuy <= 0)
             {
-                return;
+                throw new InvalidOperationException("Quantity must be at least 1.");
             }
 
             var listExists = await _db.ShoppingLists.AnyAsync(sl => sl.Id == shoppingListId);
             var itemExists = await _db.ItemData.AnyAsync(i => i.Id == itemDataId);
             if (!listExists || !itemExists)
             {
-                return;
+                throw new InvalidOperationException("That shopping list or product no longer exists.");
             }
 
             var existingItem = await _db.ShoppingListItems
                 .FirstOrDefaultAsync(sli => sli.ShoppingListId == shoppingListId && sli.ItemDataId == itemDataId);
 
+            ShoppingListItem? added = null;
             if (existingItem != null)
             {
                 existingItem.Quantity += quantityToBuy;
             }
             else
             {
-                var item = new ShoppingListItem
+                added = new ShoppingListItem
                 {
                     ShoppingListId = shoppingListId,
                     ItemDataId = itemDataId,
                     Quantity = quantityToBuy
                 };
-                _db.ShoppingListItems.Add(item);
+                _db.ShoppingListItems.Add(added);
             }
-            await _db.SaveChangesAsync();
+
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                if (added is not null)
+                {
+                    _db.Entry(added).State = EntityState.Detached;
+                }
+                else if (existingItem is not null)
+                {
+                    await _db.Entry(existingItem).ReloadAsync();
+                }
+
+                throw;
+            }
         }
 
         public async Task RemoveItemFromShoppingListAsync(int itemId)

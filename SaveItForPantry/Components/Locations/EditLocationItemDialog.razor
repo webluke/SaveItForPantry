@@ -2,6 +2,7 @@
 @using SaveItForPantry.Data
 @using SaveItForPantry.Services
 @inject LocationService LocationService
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>Edit Item</TitleContent>
@@ -37,8 +38,15 @@
 
         LocationItem.Quantity = quantity;
         LocationItem.ExpirationDate = expirationDate;
-        await LocationService.UpdateLocationItemAsync(LocationItem);
-        MudDialog.Close(DialogResult.Ok(true));
+        try
+        {
+            var merged = await LocationService.UpdateLocationItemAsync(LocationItem);
+            MudDialog.Close(DialogResult.Ok(merged));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to save item: {ex.Message}", Severity.Error);
+        }
     }
 
     private void Cancel() => MudDialog.Cancel();

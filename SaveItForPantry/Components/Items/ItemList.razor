@@ -13,7 +13,7 @@
 
 <PageTitle>Product List</PageTitle>
 
-<MudContainer Fixed="true" MaxWidth="MaxWidth.Large" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Product List</MudText>
 
     <div style="margin-bottom:1rem;">
@@ -38,7 +38,7 @@
     }
     else if (items.Length == 0)
     {
-        <MudAlert Severity="Severity.Info">No Products Yet.</MudAlert>
+        <MudAlert Severity="Severity.Info">@(string.IsNullOrWhiteSpace(searchTerm) ? "No Products Yet." : $"No products match \"{searchTerm}\".")</MudAlert>
         @if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
@@ -74,6 +74,7 @@
                 <MudTd DataLabel="Title">@context.Title</MudTd>
                 <MudTd DataLabel="Brand">@context.Brand</MudTd>
                 <MudTd DataLabel="Actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Info" Href="@($"/items/{context.Id}")">View</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => EditItem(context)">Edit</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => RemoveItem(context)">Remove</MudButton>
                 </MudTd>
@@ -86,6 +87,7 @@
     private ItemData[]? items;
     private ItemData? selectedUpc;
     private string searchTerm = "";
+    private int searchVersion;
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,6 +96,7 @@
 
     private async Task LoadAllAsync()
     {
+        searchVersion++;
         items = await ItemService.GetAllAsync();
         selectedUpc = null;
         searchTerm = "";
@@ -101,10 +104,12 @@
 
     private async Task OnSelectedUpcChanged(ItemData? value)
     {
+        searchVersion++;
         selectedUpc = value;
         if (value is null)
         {
-            await LoadAllAsync();
+            searchTerm = "";
+            items = await ItemService.GetAllAsync();
             return;
         }
 
@@ -114,12 +119,30 @@
 
     private async Task<IEnumerable<ItemData>> SearchUpcs(string value, CancellationToken token)
     {
-        searchTerm = value;
-        if (string.IsNullOrWhiteSpace(value))
+        var term = value?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(term))
         {
-            return Enumerable.Empty<ItemData>();
+            if (!string.IsNullOrWhiteSpace(searchTerm) && selectedUpc is null)
+            {
+                searchTerm = "";
+                items = await ItemService.GetAllAsync();
+                StateHasChanged();
+            }
+
+            return [];
         }
-        return await ItemService.SearchLocalAsync(value);
+
+        var version = ++searchVersion;
+        searchTerm = term;
+        var results = await ItemService.SearchLocalAsync(term);
+        if (token.IsCancellationRequested || version != searchVersion)
+        {
+            return results;
+        }
+
+        items = results;
+        StateHasChanged();
+        return results;
     }
 
     private async Task ShowScanBarcodeDialog()

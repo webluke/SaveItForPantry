@@ -1,12 +1,23 @@
 let html5QrcodeScanner = null;
+let scanHandled = false;
 
-function startScanner(dotNetHelper) {
+async function startScanner(dotNetHelper) {
     const reader = document.getElementById('reader');
     if (!reader) {
         console.error('Element with id "reader" not found.');
         return;
     }
 
+    if (html5QrcodeScanner) {
+        try {
+            await html5QrcodeScanner.clear();
+        } catch (error) {
+            console.error("Failed to clear html5QrcodeScanner.", error);
+        }
+        html5QrcodeScanner = null;
+    }
+
+    scanHandled = false;
     html5QrcodeScanner = new Html5QrcodeScanner(
         "reader",
         {
@@ -17,10 +28,15 @@ function startScanner(dotNetHelper) {
         false
     );
 
-    html5QrcodeScanner.render((decodedText, decodedResult) => {
+    html5QrcodeScanner.render((decodedText) => {
+        if (scanHandled) {
+            return;
+        }
+
+        scanHandled = true;
         dotNetHelper.invokeMethodAsync('OnBarcodeScanned', decodedText);
-    }, (errorMessage) => {
-        // handle scan error
+    }, () => {
+        // Scan misses are expected while the camera is looking for a code.
     });
 }
 

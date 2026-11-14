@@ -11,12 +11,23 @@
     <DialogContent>
         @if (ShoppingListId is null)
         {
-            <MudSelect T="int" Label="Shopping List" @bind-Value="selectedShoppingListId" Required="true">
-                @foreach (var list in shoppingLists)
-                {
-                    <MudSelectItem T="int" Value="@list.Id">@list.Name</MudSelectItem>
-                }
-            </MudSelect>
+            @if (!listsLoaded)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mb-2" />
+            }
+            else if (shoppingLists.Count == 0)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-2">No shopping lists yet. Create one before adding items.</MudAlert>
+            }
+            else
+            {
+                <MudSelect T="int" Label="Shopping List" @bind-Value="selectedShoppingListId" Required="true">
+                    @foreach (var list in shoppingLists)
+                    {
+                        <MudSelectItem T="int" Value="@list.Id">@list.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
         }
         <MudAutocomplete T="ItemData"
                          Label="Item"
@@ -44,6 +55,7 @@
 
     private List<ShoppingList> shoppingLists = new();
     private int selectedShoppingListId;
+    private bool listsLoaded;
 
     public ItemData? SelectedUpc { get; set; }
     private int Quantity { get; set; } = 1;
@@ -68,6 +80,8 @@
         {
             selectedShoppingListId = ShoppingListId.Value;
         }
+
+        listsLoaded = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -76,7 +90,8 @@
         {
             SearchTerm = Upc;
             var results = await SearchUpcs(Upc, CancellationToken.None);
-            SelectedUpc = results.FirstOrDefault();
+            var term = Upc.Trim();
+            SelectedUpc = results.FirstOrDefault(x => x.Upc == term);
             StateHasChanged();
         }
     }

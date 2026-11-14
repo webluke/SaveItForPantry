@@ -18,7 +18,7 @@
 
 <PageTitle>Location Details</PageTitle>
 
-<MudContainer Fixed="true" MaxWidth="MaxWidth.Large" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudText Typo="Typo.h3" GutterBottom="true">Location Details</MudText>
 
     @if (notFound)
@@ -43,7 +43,7 @@
         }
         else
         {
-            <MudTable Items="location.LocationItems" Class="fill-height mt-3" Hover="true" Breakpoint="Breakpoint.Md">
+            <MudTable Items="location.LocationItems.OrderBy(li => li.ExpirationDate ?? DateTime.MaxValue).ThenBy(li => li.ItemData?.Title)" Class="fill-height mt-3" Hover="true" Breakpoint="Breakpoint.Md">
                 <HeaderContent>
                     <MudTh>Image</MudTh>
                     <MudTh>UPC</MudTh>
@@ -72,7 +72,12 @@
                     <MudTd DataLabel="Title">@(context.ItemData?.Title ?? "Unknown")</MudTd>
                     <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
                     <MudTd DataLabel="Date Added">@context.DateAdded.ToShortDateString()</MudTd>
-                    <MudTd DataLabel="Expiration Date">@context.ExpirationDate?.ToShortDateString()</MudTd>
+                    <MudTd DataLabel="Expiration Date">
+                        @if (context.ExpirationDate is DateTime expires)
+                        {
+                            <MudText Color="@ExpirationColor(expires)">@expires.ToShortDateString()</MudText>
+                        }
+                    </MudTd>
                     <MudTd DataLabel="Short ID">@context.ShortId</MudTd>
                     <MudTd DataLabel="Actions">
                         <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => UseItem(context)">Use</MudButton>
@@ -154,11 +159,28 @@
 
         if (result is { Canceled: false })
         {
+            if (result.Data is true)
+            {
+                Snackbar.Add("Combined with another batch that has the same expiration date.", Severity.Info);
+            }
+
             await LoadLocationDetailsAsync();
         }
     }
 
     private async Task UseItem(LocationItem item)
+    {
+        try
+        {
+            await UseItemCoreAsync(item);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Unable to update item: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task UseItemCoreAsync(LocationItem item)
     {
         if (item.Quantity > 1)
         {
@@ -241,16 +263,8 @@
             return;
         }
 
-        var scanned = result.Data.ToString() ?? string.Empty;
-        ItemData? upcData = null;
-
-        var localResults = await ItemService.SearchLocalAsync(scanned);
-        upcData = localResults.FirstOrDefault(x => x.Upc == scanned) ?? localResults.FirstOrDefault();
-
-        if (upcData is null)
-        {
-            upcData = await ItemService.GetUpcDataByUpcAsync(scanned);
-        }
+        var scanned = (result.Data.ToString() ?? string.Empty).Trim();
+        var upcData = await ItemService.GetUpcDataByUpcAsync(scanned);
 
         if (upcData is null)
         {
@@ -347,5 +361,21 @@
 </html>";
 
         await JSRuntime.InvokeVoidAsync("printHtml", labelHtml);
+    }
+
+    private static Color ExpirationColor(DateTime expiration)
+    {
+        var date = expiration.Date;
+        if (date < DateTime.Today)
+        {
+            return Color.Error;
+        }
+
+        if (date <= DateTime.Today.AddDays(7))
+        {
+            return Color.Warning;
+        }
+
+        return Color.Default;
     }
 }

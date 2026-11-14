@@ -41,10 +41,10 @@
             </MudTable>
         }
 
-        <MudText Typo="Typo.h5" GutterBottom="true" Class="mt-4">Items Expiring Soon (within 28 days)</MudText>
+        <MudText Typo="Typo.h5" GutterBottom="true" Class="mt-4">Expired or expiring within 28 days</MudText>
         @if (expiringItems.Count == 0)
         {
-            <MudAlert Severity="Severity.Success">No items expiring soon!</MudAlert>
+            <MudAlert Severity="Severity.Success">Nothing is expired or expiring in the next 28 days.</MudAlert>
         }
         else
         {
@@ -57,11 +57,17 @@
                     <MudTh>Expires On</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Location">@context.LocationName</MudTd>
+                    <MudTd DataLabel="Location">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => NavigateToLocation(context.LocationId)">@context.LocationName</MudButton>
+                    </MudTd>
                     <MudTd DataLabel="Short ID">@context.ShortId</MudTd>
                     <MudTd DataLabel="Item">@context.ItemTitle</MudTd>
                     <MudTd DataLabel="Quantity">@context.Quantity</MudTd>
-                    <MudTd DataLabel="Expires On">@context.ExpirationDate.ToString("MMM dd, yyyy")</MudTd>
+                    <MudTd DataLabel="Expires On">
+                        <MudText Color="@ExpirationColor(context.ExpirationDate)">
+                            @(context.ExpirationDate.Date < DateTime.Today ? "Expired " : "")@context.ExpirationDate.ToString("MMM dd, yyyy")
+                        </MudText>
+                    </MudTd>
                 </RowTemplate>
             </MudTable>
         }
@@ -99,13 +105,14 @@
         locations = await LocationService.GetLocationsAsync();
         shoppingLists = await ShoppingListService.GetShoppingListsAsync();
 
-        var now = DateTime.UtcNow;
-        var soon = now.AddDays(28);
+        var today = DateTime.Today;
+        var soon = today.AddDays(28);
         expiringItems = locations
             .SelectMany(l => l.LocationItems
-                .Where(li => li.ExpirationDate.HasValue && li.ExpirationDate.Value <= soon)
+                .Where(li => li.ExpirationDate is DateTime exp && exp.Date <= soon)
                 .Select(li => new ExpiringItem
                 {
+                    LocationId = l.Id,
                     LocationName = l.Name,
                     ItemTitle = li.ItemData?.Title ?? "Unknown",
                     ExpirationDate = li.ExpirationDate!.Value,
@@ -116,6 +123,22 @@
             .ToList();
     }
 
+    private static Color ExpirationColor(DateTime expiration)
+    {
+        var date = expiration.Date;
+        if (date < DateTime.Today)
+        {
+            return Color.Error;
+        }
+
+        if (date <= DateTime.Today.AddDays(7))
+        {
+            return Color.Warning;
+        }
+
+        return Color.Default;
+    }
+
     private void NavigateToLocation(int id) =>
         NavigationManager.NavigateTo($"/locations/{id}");
 
@@ -124,6 +147,7 @@
 
     private sealed class ExpiringItem
     {
+        public int LocationId { get; set; }
         public string LocationName { get; set; } = "";
         public string ItemTitle { get; set; } = "";
         public int Quantity { get; set; }

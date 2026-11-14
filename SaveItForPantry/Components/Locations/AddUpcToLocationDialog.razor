@@ -43,7 +43,8 @@
         {
             SearchTerm = Upc;
             var results = await SearchUpcs(Upc, CancellationToken.None);
-            SelectedUpc = results.FirstOrDefault();
+            var term = Upc.Trim();
+            SelectedUpc = results.FirstOrDefault(x => x.Upc == term);
             StateHasChanged();
         }
     }
