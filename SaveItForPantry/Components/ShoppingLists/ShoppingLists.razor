@@ -38,9 +38,11 @@
                 <MudTd DataLabel="Name">@context.Name</MudTd>
                 <MudTd DataLabel="Items (Types / Total)">@context.Items.Count / @context.Items.Sum(i => i.Quantity)</MudTd>
                 <MudTd DataLabel="Actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => NavigateToDetails(context.Id)">View / Edit</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="() => EditShoppingList(context)">Rename</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveShoppingList(context)">Remove</MudButton>
+                    <div class="row-actions">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => NavigateToDetails(context.Id)">View / Edit</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="() => EditShoppingList(context)">Rename</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveShoppingList(context)">Remove</MudButton>
+                    </div>
                 </MudTd>
             </RowTemplate>
         </MudTable>

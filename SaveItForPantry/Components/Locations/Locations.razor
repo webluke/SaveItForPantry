@@ -39,9 +39,11 @@
                 <MudTd DataLabel="Name">@context.Name</MudTd>
                 <MudTd DataLabel="Items">@context.LocationItems.Count</MudTd>
                 <MudTd DataLabel="Actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => NavigateToDetails(context.Id)">View</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" OnClick="() => EditLocation(context)">Edit</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveLocation(context)">Remove</MudButton>
+                    <div class="row-actions">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => NavigateToDetails(context.Id)">View</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" OnClick="() => EditLocation(context)">Edit</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveLocation(context)">Remove</MudButton>
+                    </div>
                 </MudTd>
             </RowTemplate>
         </MudTable>

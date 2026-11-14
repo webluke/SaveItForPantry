@@ -18,7 +18,7 @@
 
 <PageTitle>Shopping List Details</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.False" Gutters="false" Class="item-page">
     <MudText Typo="Typo.h3" GutterBottom="true">Shopping List Details</MudText>
 
     @if (notFound)
@@ -33,10 +33,12 @@
     {
         <MudText Typo="Typo.h4">@shoppingList.Name</MudText>
 
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => AddItemToList()">Add Item to List</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="PrintShoppingList">Print</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
+        <div class="item-page-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => AddItemToList()">Add Item to List</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="PrintShoppingList">Print</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
+        </div>
 
         @if (shoppingList.Items.Count == 0)
         {
@@ -44,7 +46,7 @@
         }
         else
         {
-            <MudTable Items="shoppingList.Items.OrderBy(i => i.InCart).ThenBy(i => i.ItemData?.Title)" Hover="true" Class="fill-height mt-3" Breakpoint="Breakpoint.Md">
+            <MudTable Items="shoppingList.Items.OrderBy(i => i.InCart).ThenBy(i => i.ItemData?.Title)" Hover="true" FixedHeader="true" Class="fill-height mt-3" Breakpoint="Breakpoint.Md">
                 <HeaderContent>
                     <MudTh>Image</MudTh>
                     <MudTh>UPC</MudTh>
@@ -77,9 +79,11 @@
                                    Color="Color.Primary" />
                     </MudTd>
                     <MudTd DataLabel="Actions">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => EditItem(context)">Edit</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => StoreItem(context)">Store</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                        <div class="row-actions">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => EditItem(context)">Edit</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => StoreItem(context)">Store</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                        </div>
                     </MudTd>
                 </RowTemplate>
             </MudTable>

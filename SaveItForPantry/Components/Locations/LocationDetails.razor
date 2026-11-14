@@ -18,7 +18,7 @@
 
 <PageTitle>Location Details</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.False" Gutters="false" Class="item-page">
     <MudText Typo="Typo.h3" GutterBottom="true">Location Details</MudText>
 
     @if (notFound)
@@ -33,9 +33,11 @@
     {
         <MudText Typo="Typo.h4">@location.Name</MudText>
 
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick='() => AddUpcToLocation("")'>Add Item to Location</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
+        <div class="item-page-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick='() => AddUpcToLocation("")'>Add Item to Location</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Info" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="Back">Back</MudButton>
+        </div>
 
         @if (location.LocationItems.Count == 0)
         {
@@ -43,7 +45,7 @@
         }
         else
         {
-            <MudTable Items="location.LocationItems.OrderBy(li => li.ExpirationDate ?? DateTime.MaxValue).ThenBy(li => li.ItemData?.Title)" Class="fill-height mt-3" Hover="true" Breakpoint="Breakpoint.Md">
+            <MudTable Items="location.LocationItems.OrderBy(li => li.ExpirationDate ?? DateTime.MaxValue).ThenBy(li => li.ItemData?.Title)" Class="fill-height mt-3" Hover="true" FixedHeader="true" Breakpoint="Breakpoint.Md">
                 <HeaderContent>
                     <MudTh>Image</MudTh>
                     <MudTh>UPC</MudTh>
@@ -80,10 +82,12 @@
                     </MudTd>
                     <MudTd DataLabel="Short ID">@context.ShortId</MudTd>
                     <MudTd DataLabel="Actions">
-                        <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => UseItem(context)">Use</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => EditLocationItem(context)">Edit</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => PrintLabel(context)">Print Label</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveLocationItem(context)">Remove</MudButton>
+                        <div class="row-actions">
+                            <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="() => UseItem(context)">Use</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => EditLocationItem(context)">Edit</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="() => PrintLabel(context)">Print Label</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="() => RemoveLocationItem(context)">Remove</MudButton>
+                        </div>
                     </MudTd>
                 </RowTemplate>
             </MudTable>

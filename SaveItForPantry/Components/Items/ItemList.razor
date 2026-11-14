@@ -13,7 +13,7 @@
 
 <PageTitle>Product List</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.False" Gutters="false" Class="item-page">
     <MudText Typo="Typo.h3" GutterBottom="true">Product List</MudText>
 
     <div style="margin-bottom:1rem;">
@@ -26,10 +26,12 @@
                          CoerceText="false"
                          Clearable="true"
                          Class="mb-2" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" OnClick="LoadAllAsync">Clear</MudButton>
+        <div class="item-page-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Info" Size="Size.Small" OnClick="ShowScanBarcodeDialog">Scan Barcode</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Size="Size.Small" OnClick="LoadAllAsync">Clear</MudButton>
+        </div>
     </div>
 
     @if (items is null)
@@ -41,14 +43,16 @@
         <MudAlert Severity="Severity.Info">@(string.IsNullOrWhiteSpace(searchTerm) ? "No Products Yet." : $"No products match \"{searchTerm}\".")</MudAlert>
         @if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="AddNewItem">Add New UPC</MudButton>
+            <div class="item-page-actions mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ShowAddItemFlowDialog">Add UPC</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="AddProduct">Add Product</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" OnClick="AddNewItem">Add New UPC</MudButton>
+            </div>
         }
     }
     else
     {
-        <MudTable Items="items" Hover="true" Class="fill-height" Breakpoint="Breakpoint.Md">
+        <MudTable Items="items" Hover="true" FixedHeader="true" Class="fill-height" Breakpoint="Breakpoint.Md">
             <HeaderContent>
                 <MudTh>Image</MudTh>
                 <MudTh>UPC</MudTh>
@@ -74,9 +78,11 @@
                 <MudTd DataLabel="Title">@context.Title</MudTd>
                 <MudTd DataLabel="Brand">@context.Brand</MudTd>
                 <MudTd DataLabel="Actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Info" Href="@($"/items/{context.Id}")">View</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => EditItem(context)">Edit</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                    <div class="row-actions">
+                        <MudButton Variant="Variant.Filled" Color="Color.Info" Href="@($"/items/{context.Id}")">View</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => EditItem(context)">Edit</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="() => RemoveItem(context)">Remove</MudButton>
+                    </div>
                 </MudTd>
             </RowTemplate>
         </MudTable>
