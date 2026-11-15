@@ -6,6 +6,8 @@
 @using SaveItForPantry.Data
 
 @inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject HouseholdUserService HouseholdUsers
 @inject ILogger<Login> Logger
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
@@ -45,9 +47,18 @@
             <MudItem xs="4">
                 <MudLink Href="Account/ForgotPassword">Forgot your password?</MudLink>
             </MudItem>
-            <MudItem xs="4">
-                <MudLink Href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Register as a new user</MudLink>
-            </MudItem>
+            @if (registrationOpen)
+            {
+                <MudItem xs="4">
+                    <MudLink Href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Register as a new user</MudLink>
+                </MudItem>
+            }
+            else
+            {
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2">Need an account? Ask a household admin to add you.</MudText>
+                </MudItem>
+            }
             <MudItem xs="4">
                 <MudLink Href="Account/ResendEmailConfirmation">Resend email confirmation</MudLink>
             </MudItem>
@@ -56,6 +67,7 @@
 
 @code {
     private string? errorMessage;
+    private bool registrationOpen;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -68,6 +80,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        registrationOpen = await HouseholdUsers.IsRegistrationOpenAsync();
+
         if (HttpMethods.IsGet(HttpContext.Request.Method))
         {
             // Clear the existing external cookie to ensure a clean login process
@@ -83,7 +97,14 @@
         if (result.Succeeded)
         {
             Logger.LogInformation("User logged in.");
+            var user = await UserManager.FindByEmailAsync(Input.Email);
+            if (user is not null && await HouseholdUsers.ClaimAdminIfNoneAsync(user))
+                await SignInManager.RefreshSignInAsync(user);
             RedirectManager.RedirectTo(ReturnUrl);
+        }
+        else if (result.IsNotAllowed)
+        {
+            errorMessage = "Error: This account has not been approved.";
         }
         else if (result.RequiresTwoFactor)
         {

@@ -4,6 +4,11 @@
 @inject SignInManager<ApplicationUser> SignInManager
 
 <MudNavMenu>
+    <AuthorizeView Roles="@AppRoles.Admin" Context="admin">
+        <Authorized>
+            <MudNavLink Href="Account/Manage/Users" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Group">Household</MudNavLink>
+        </Authorized>
+    </AuthorizeView>
     <MudNavLink Href="Account/Manage" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Person">Profile</MudNavLink>
     <MudNavLink Href="Account/Manage/Email" Icon="@Icons.Material.Filled.Email">Email</MudNavLink>
     <MudNavLink Href="Account/Manage/ChangePassword" Icon="@Icons.Material.Filled.Lock">Password</MudNavLink>

@@ -3,7 +3,16 @@
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
-                <RedirectToLogin />
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+                        <MudAlert Severity="Severity.Error">You do not have access to this page.</MudAlert>
+                    </MudContainer>
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h3" />

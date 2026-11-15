@@ -1,0 +1,197 @@
+@page "/Account/Manage/Users"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using SaveItForPantry.Data
+
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = AppRoles.Admin)]
+
+@inject HouseholdUserService HouseholdUsers
+@inject IdentityUserAccessor UserAccessor
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Household</PageTitle>
+
+<MudText Typo="Typo.h6" GutterBottom="true">Household members</MudText>
+
+<StatusMessage Message="@addError" />
+
+<MudText Typo="Typo.body2" GutterBottom="true">
+    People you add can sign in right away. The public register page stays closed.
+</MudText>
+
+<EditForm Model="Input" FormName="add-user" OnValidSubmit="AddMember" method="post">
+    <DataAnnotationsValidator />
+
+    <MudGrid>
+        <MudItem md="12">
+            <MudStaticTextField For="@(() => Input.Email)" @bind-Value="Input.Email"
+                                Label="Email" Placeholder="name@example.com"
+                                UserAttributes="@(new() { { "autocomplete", "username" }, { "aria-required", "true" } })" />
+        </MudItem>
+        <MudItem md="12">
+            <MudStaticTextField For="@(() => Input.Password)" @bind-Value="Input.Password"
+                                Label="Temporary password" InputType="InputType.Password"
+                                UserAttributes="@(new() { { "autocomplete", "new-password" }, { "aria-required", "true" } })" />
+        </MudItem>
+        <MudItem md="12">
+            <MudStaticTextField For="@(() => Input.ConfirmPassword)" @bind-Value="Input.ConfirmPassword"
+                                Label="Confirm password" InputType="InputType.Password"
+                                UserAttributes="@(new() { { "autocomplete", "new-password" }, { "aria-required", "true" } })" />
+        </MudItem>
+        <MudItem md="12">
+            <MudStaticCheckBox For="@(() => Input.CanAddUsers)" @bind-Value="Input.CanAddUsers">Can add household members</MudStaticCheckBox>
+        </MudItem>
+        <MudItem md="12">
+            <MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" FormAction="FormAction.Submit">Add member</MudStaticButton>
+        </MudItem>
+    </MudGrid>
+</EditForm>
+
+<MudText Typo="Typo.h6" Class="mt-6" GutterBottom="true">People</MudText>
+
+<EditForm Model="memberAction" FormName="member-action" method="post" OnSubmit="UpdateMember">
+    @foreach (var member in members)
+    {
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="py-2">
+            <div>
+                <MudText>@member.Email</MudText>
+                <MudText Typo="Typo.caption">@(member.IsAdmin ? "Can add people" : "Member")</MudText>
+            </div>
+            <MudStack Row="true" Spacing="1">
+                @if (member.Id != currentUser.Id)
+                {
+                    <button type="submit" name="Command" value="remove|@member.Id" class="mud-button-root mud-button mud-button-text mud-button-text-error mud-ripple" onclick="return confirm('Remove this account? They will not be able to sign in.');">
+                        <span class="mud-button-label">Remove</span>
+                    </button>
+                }
+                @if (member.IsAdmin && adminCount > 1)
+                {
+                    <button type="submit" name="Command" value="revoke|@member.Id" class="mud-button-root mud-button mud-button-text mud-ripple">
+                        <span class="mud-button-label">Stop adding users</span>
+                    </button>
+                }
+                else if (!member.IsAdmin)
+                {
+                    <button type="submit" name="Command" value="grant|@member.Id" class="mud-button-root mud-button mud-button-text mud-button-text-primary mud-ripple">
+                        <span class="mud-button-label">Allow adding users</span>
+                    </button>
+                }
+            </MudStack>
+        </MudStack>
+        <MudDivider />
+    }
+</EditForm>
+
+@code {
+    private ApplicationUser currentUser = default!;
+    private IReadOnlyList<HouseholdMember> members = [];
+    private int adminCount;
+    private readonly object memberAction = new();
+    private IEnumerable<IdentityError>? addErrors;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "add-user")]
+    private AddUserInput Input { get; set; } = new();
+
+    [SupplyParameterFromForm(FormName = "member-action")]
+    private string? Command { get; set; }
+
+    private string? addError => addErrors is null ? null : $"Error: {string.Join(", ", addErrors.Select(error => error.Description))}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        currentUser = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        await LoadMembersAsync();
+    }
+
+    private async Task AddMember()
+    {
+        var result = await HouseholdUsers.AddMemberAsync(Input.Email, Input.Password, Input.CanAddUsers);
+        if (!result.Succeeded)
+        {
+            addErrors = result.Errors;
+            return;
+        }
+
+        RedirectManager.RedirectToCurrentPageWithStatus($"{Input.Email} can sign in with the password you set.", HttpContext);
+    }
+
+    private async Task UpdateMember()
+    {
+        if (string.IsNullOrEmpty(Command))
+        {
+            RedirectManager.RedirectToCurrentPageWithStatus("Error: That action was not recognized.", HttpContext);
+            return;
+        }
+
+        var separator = Command.IndexOf('|');
+        if (separator <= 0 || separator >= Command.Length - 1)
+        {
+            RedirectManager.RedirectToCurrentPageWithStatus("Error: That action was not recognized.", HttpContext);
+            return;
+        }
+
+        var operation = Command[..separator];
+        var userId = Command[(separator + 1)..];
+        var result = operation switch
+        {
+            "remove" => await HouseholdUsers.RemoveMemberAsync(userId, currentUser.Id),
+            "grant" => await HouseholdUsers.SetAdminAsync(userId, makeAdmin: true),
+            "revoke" => await HouseholdUsers.SetAdminAsync(userId, makeAdmin: false),
+            _ => IdentityResult.Failed(new IdentityError { Description = "That action was not recognized." })
+        };
+
+        if (!result.Succeeded)
+        {
+            RedirectManager.RedirectToCurrentPageWithStatus(
+                $"Error: {string.Join(", ", result.Errors.Select(error => error.Description))}",
+                HttpContext);
+            return;
+        }
+
+        if (userId == currentUser.Id)
+            await SignInManager.RefreshSignInAsync(currentUser);
+
+        var message = operation switch
+        {
+            "remove" => "Removed that account.",
+            "grant" => "They can add household members now. If they are already signed in, they need to sign in again.",
+            "revoke" when userId == currentUser.Id => "You can no longer add household members.",
+            "revoke" => "They can no longer add household members.",
+            _ => "Updated."
+        };
+        RedirectManager.RedirectToCurrentPageWithStatus(message, HttpContext);
+    }
+
+    private async Task LoadMembersAsync()
+    {
+        members = await HouseholdUsers.ListMembersAsync();
+        adminCount = members.Count(member => member.IsAdmin);
+    }
+
+    private sealed class AddUserInput
+    {
+        [Required]
+        [EmailAddress]
+        [Display(Name = "Email")]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [DataType(DataType.Password)]
+        [Display(Name = "Password")]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Display(Name = "Confirm password")]
+        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = "";
+
+        [Display(Name = "Can add household members")]
+        public bool CanAddUsers { get; set; }
+    }
+}

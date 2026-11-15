@@ -33,7 +33,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
+// Registered before AddSignInManager so it replaces the default "always confirmed" check.
+builder.Services.AddScoped<IUserConfirmation<ApplicationUser>, ApprovedUserConfirmation>();
+
 builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.RequireConfirmedAccount = false)
+    .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
@@ -49,6 +53,7 @@ builder.Services.AddHttpClient("upc", client =>
 builder.Services.AddScoped<ItemService>();
 builder.Services.AddScoped<LocationService>();
 builder.Services.AddScoped<ShoppingListService>();
+builder.Services.AddScoped<HouseholdUserService>();
 
 var app = builder.Build();
 

@@ -9,6 +9,11 @@
             <MudNavLink Href="shoppinglists" Match="NavLinkMatch.Prefix" Icon="fa-solid fa-cart-shopping">Shopping Lists</MudNavLink>
             <MudNavLink Href="locations" Match="NavLinkMatch.Prefix" Icon="fa-solid fa-warehouse">Locations</MudNavLink>
             <MudNavLink Href="items" Match="NavLinkMatch.Prefix" Icon="fa-solid fa-barcode">Items</MudNavLink>
+            <AuthorizeView Roles="@AppRoles.Admin" Context="admin">
+                <Authorized>
+                    <MudNavLink Href="Account/Manage/Users" Match="NavLinkMatch.Prefix" Icon="fa-solid fa-users">Household</MudNavLink>
+                </Authorized>
+            </AuthorizeView>
             <MudNavLink Href="Account/Manage" Match="NavLinkMatch.Prefix" Icon="fa-solid fa-user">@context.User.Identity?.Name</MudNavLink>
             <form action="Account/Logout" method="post">
                 <AntiforgeryToken />

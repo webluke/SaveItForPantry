@@ -14,16 +14,24 @@
 @inject ILogger<Register> Logger
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
+@inject HouseholdUserService HouseholdUsers
 
 <PageTitle>Register</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
 <MudText Typo="Typo.h3" GutterBottom="true">Register</MudText>
 
         <StatusMessage Message="@Message" />
+        @if (!registrationOpen)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">@HouseholdUserService.RegistrationClosedMessage</MudAlert>
+            <MudLink Href="Account/Login">Log in</MudLink>
+        }
+        else
+        {
         <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
             <DataAnnotationsValidator />
 
-            <MudText Typo="Typo.body1" GutterBottom="true">Create a new account.</MudText>
+            <MudText Typo="Typo.body1" GutterBottom="true">This is the first account. It is approved immediately and can add everyone else. Registration closes after this.</MudText>
 
             <MudGrid>
                 <MudItem md="12">
@@ -46,6 +54,7 @@
                 </MudItem>
             </MudGrid>
         </EditForm>
+        }
 
 </MudContainer>
 
@@ -58,7 +67,14 @@
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
+    private bool registrationOpen;
+
     private string? Message => identityErrors is null ? null : $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        registrationOpen = await HouseholdUsers.IsRegistrationOpenAsync();
+    }
 
     public async Task RegisterUser(EditContext editContext)
     {
@@ -67,11 +83,13 @@
         await UserStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
         var emailStore = GetEmailStore();
         await emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
-        var result = await UserManager.CreateAsync(user, Input.Password);
+        var result = await HouseholdUsers.RegisterFirstUserAsync(user, Input.Password);
 
         if (!result.Succeeded)
         {
-            identityErrors = result.Errors;
+            registrationOpen = await HouseholdUsers.IsRegistrationOpenAsync();
+            if (registrationOpen)
+                identityErrors = result.Errors;
             return;
         }
 
